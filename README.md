@@ -35,5 +35,20 @@ We adopt a Lightweight Agile–Incremental Development Model with small iteratio
 ## Project Status
 Iteration 0 — Planning and repository initialisation.
 
+## Local setup
+
+Use Python 3.12 or a compatible Python 3 release. In Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\flask.exe --app app:create_app run
+```
+
+The baseline endpoint is available at `GET /health` and returns `{"status":"ok"}`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/README.md](docs/README.md) for the collaboration process and project-record templates.
+
 ## Notes
 This is an educational prototype for software verification and validation, not a production marathon management service.
