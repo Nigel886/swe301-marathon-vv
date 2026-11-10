@@ -28,4 +28,3 @@
 ## Keep the MVP small
 
 Do not add payments, event search, maps, rankings, ticket prices, administrator dashboards or export features unless the approved SRS explicitly requires them. Do not copy from Event-Registration-System because the current repository has no verified licence.
-

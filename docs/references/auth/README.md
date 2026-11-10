@@ -1,6 +1,6 @@
 # Authentication Learning Guide — Hu Rui（胡瑞）
 
-**Assignment:** original registration, login, logout and authentication work for the Flask/Jinja application.  
+**Assignment:** original registration, login, logout and authentication work for the Flask/Jinja application.
 **Read first:** [source attribution](../SOURCE_ATTRIBUTION.md) and the completed [research review](../../research/Open_Source_Reference_Review.md).
 
 ## Small reference set
@@ -32,4 +32,3 @@
 - Never store or display plaintext passwords.
 - Never trust a submitted `user_id`; derive the identity from the session.
 - Use original Python and tests. The linked sources are evidence of concepts, not a code template.
-

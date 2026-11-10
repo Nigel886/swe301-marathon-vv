@@ -23,4 +23,3 @@ Do not copy reference routes, schemas, tests, configuration, dependencies or cre
 ## Library decision
 
 No source is copied, even where an MIT licence would allow it. This is the smallest and safest approach for academic integrity: each developer's code and tests remain clearly original, the executable application gets no third-party dependency or implementation, and the team avoids inheriting flaws in the examples. See the completed [open-source review](../research/Open_Source_Reference_Review.md) for the full technical comparison.
-

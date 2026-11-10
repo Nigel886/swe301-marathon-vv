@@ -23,4 +23,3 @@
 ## Copying rule
 
 `docs/references/third-party/` contains no code, databases, assets, environment files, caches or build artifacts. If the team later proposes copying even a small MIT-licensed excerpt, stop first: get course approval if required, retain the complete relevant MIT notice and copyright in the copied distribution, record the exact source/commit/file, and clearly distinguish it from original work. No material from the unlicensed Event-Registration-System may be copied.
-

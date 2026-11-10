@@ -41,4 +41,3 @@ Kit collection booking 不是普通的 “先检查再插入” 操作。两个�
 ## Security reminders
 
 No hard-coded secrets, test/demo credentials, databases, environment files or copied dependencies belong in this reference directory or `app/`. Use parameterized SQL and explicit error handling. CSRF protection applies to the booking POST form. The EventEase source is MIT-licensed, but the chosen use remains learning-only to preserve original authorship and our Flask stack.
-
