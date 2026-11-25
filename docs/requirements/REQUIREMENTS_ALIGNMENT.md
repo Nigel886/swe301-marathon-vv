@@ -1,10 +1,10 @@
-# Requirements Alignment — DRAFT
+# Requirements Alignment — SRS v2.0 RECONCILED (DEV-01c)
 
-**Status:** DRAFT for Technical Lead review before TECH-02.
+**Status:** Reconciled against SRS v2.0 in DEV-01c. Shared infrastructure implementation status is recorded below; participant-facing features remain unimplemented.
 
-**Primary available source:** `docs/requirements/SWE301_SRS_v1_0_REDOWNLOAD.docx`, *Software Requirements Specification (SRS), Marathon Race Entry and Kit Collection Booking System*, Version 1.0, 8 November 2026. The SRS identifies itself as a lightweight team baseline consolidating Functional Requirements v0.3. It is therefore the **provisional requirements baseline** used below. MVP Development Baseline v1.0 records approved team implementation decisions by Yan Nachuan on 2026-11-10. SRS v2.0 is not available or verified in this repository.
+**Primary source:** `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`, *Software Requirements Specification (SRS), Marathon Race Entry and Kit Collection Booking System*, Version 2.0 consolidated alignment edition, 13 November 2026. It preserves the FR/BR wording and identifiers of SRS v1.0 and lists the approved TECH-01 implementation decisions as explicit supplements. SRS v1.0 remains in `docs/requirements/` as historical material.
 
-The source preserves the FR/BR IDs from v0.3. Requirement wording below is extracted from the SRS v1.0 source. “Required” means required by that provisional source for its stated MVP/core scope; it is not a claim of formal SRS v2.0 approval.
+The source preserves the FR/BR IDs from v0.3, carried unchanged through v1.0 into v2.0. Requirement wording below is extracted from the SRS and is not paraphrased. “Required” means required by the approved baseline for its stated MVP/core scope.
 
 ## Architecture and ownership key
 
@@ -58,16 +58,32 @@ The source preserves the FR/BR IDs from v0.3. Requirement wording below is extra
 | --- | --- | --- |
 | Flask/Jinja/SQLite modular monolith, preconfigured event data, session-derived identity, composite event consistency and `BEGIN IMMEDIATE` capacity transactions | Aligned with FR-07–18 and BR-01–08. | Retain architecture. Implement only after review/approval. |
 | Automatic confirmed entry, one category per user/event, one booking per confirmed entry, future/window checks and ownership controls | Aligned with FR-08–16 and BR-02–08. | Retain constraints and tests defined in architecture drafts. |
-| `users.username` and username validation | **Approved team addition, not an SRS v1.0 requirement.** SRS requires name, email and password; it does not prohibit username. | Implement approved field/validation policy; do not add further password restrictions. |
+| `users.username` and username validation | **Approved supplement (explicit in SRS v2.0), not original v1.0 requirement text.** SRS v1.0 required name, email and password; v2.0 lists the username policy as an approved TECH-01 supplement. | Implement the approved field/validation policy; do not add further password restrictions. |
 | Administrator role/schema/interface | F06 is deferred in the approved MVP. FR-06/17 become applicable if administrator records/routes are later introduced. | No administrator UI/route in TECH-02 baseline; define role representation before any future F06 implementation. |
 | Five collection slots, capacity 25 total, matching category capacity 25 | Aligned with BR-05/06 as approved team demo configuration. SRS calls sample values test settings, not real-marathon claims. | Seed/validate approved values in TECH-02. |
 | No payment, race timing, configuration editor or booking modification | Aligned. SRS excludes payment/timing and says no config editor is required; slot modification is optional, not MVP. | Retain exclusions. |
 | F06 treatment | SRS says F06 is planned read-only review and may be deferred; FR-17 is conditional. | Deferred in approved MVP. |
 
+## Implementation status (DEV-01c)
+
+Shared infrastructure only — **no participant-facing feature is implemented**.
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Six-table schema and integrity constraints | Implemented and tested | `app/db.py`, `tests/test_database.py` |
+| Approved predefined configuration and seeding (FR-18, BR-06) | Implemented and tested (sequential idempotency) | `app/seed.py`, `app/cli.py`, `tests/test_seed.py`, `tests/test_cli.py` |
+| UTC storage, Asia/Kuala_Lumpur display, future/window checks (BR-07 foundation) | Implemented and tested | `app/timeutil.py`, `tests/test_time.py` |
+| Application factory, configuration, secret handling, CSRF | Implemented and tested | `app/__init__.py`, `app/config.py`, `tests/test_config.py` |
+| Domain error types, 404/500 pages, base template | Implemented and tested | `app/errors.py`, `app/templates/`, `tests/test_errors.py`, `tests/test_templates.py` |
+| Shared pytest fixtures | Implemented and tested | `tests/conftest.py`, `tests/test_fixtures.py` |
+| FR-01–FR-17 participant features | **Not implemented** | `app/auth.py`, `app/race.py`, `app/booking.py` are placeholders |
+
+The schema and shared helpers support FR-02, FR-09, FR-12, FR-14 and BR-02–BR-05 at the **constraint level only**. Those requirements become implemented when the corresponding routes, validation and tests exist; the traceability matrix records them as not implemented.
+
 ## Requirements status and remaining blockers
 
-- **Available provisional source:** SRS v1.0, Version 1.0, 8 November 2026.
-- **Still unverified:** SRS v2.0. Nothing in this document claims v2.0 approval.
-- **Approved team decisions:** username/account policy, F06 deferral, `Confirmed`/`Booked` statuses, event configuration, cancellation/rebooking exclusion, timezone convention and Flask-WTF `CSRFProtect` for TECH-02.
-- **Remaining:** SRS v2.0 reconciliation and exact user-facing error wording/route-level UX details.
-- **Traceability next step:** carry the approved FR/BR mapping into `docs/development/requirements-traceability-matrix.md` only after Technical Lead acceptance, then attach implemented test evidence.
+- **Authoritative source:** SRS v2.0 aligned baseline, 13 November 2026, stored at `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`. SRS v1.0 is retained as historical material.
+- **Reconciled:** DEV-01c. FR/BR wording is unchanged from v1.0; approved supplements are explicit in the document.
+- **Approved team decisions:** username/account policy, F06 deferral, `Confirmed`/`Booked` statuses, event configuration, cancellation/rebooking exclusion, timezone convention and Flask-WTF `CSRFProtect`.
+- **Remaining:** exact user-facing error wording and route-level UX details (OPEN-02), plus feature implementation F01–F05.
+- **Traceability:** infrastructure evidence is recorded in `docs/development/requirements-traceability-matrix.md`; feature evidence is attached as each feature is implemented.
