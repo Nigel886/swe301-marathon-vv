@@ -1,6 +1,6 @@
-# TECH-01 Technical Lead Decision Record — DRAFT
+# Technical Lead Decision Record — APPROVED BASELINE (v1.1)
 
-**Status:** DRAFT record of approved team implementation decisions.
+**Status:** Approved record of team implementation decisions, extended through DEV-01c on 2026-11-25.
 
 **Approver:** Yan Nachuan（严纳川）
 
@@ -8,9 +8,9 @@
 
 **Decision date:** 2026-11-10
 
-**Baseline:** MVP Development Baseline v1.0
+**Baseline:** MVP Development Baseline v1.1
 
-**Requirements source:** SRS v1.0 (`docs/requirements/SWE301_SRS_v1_0_REDOWNLOAD.docx`, Version 1.0, 8 November 2026) remains the available provisional requirements baseline. These are approved team decisions, not lecturer-provided requirements. SRS v2.0 is **PENDING** verification.
+**Requirements source:** SRS v2.0 (`docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`, Version 2.0 consolidated alignment edition, 13 November 2026) was reviewed in DEV-01c; FR/BR wording is unchanged from v1.0 and approved supplements are explicit. SRS v1.0 remains in `docs/requirements/` as historical material. These are approved team decisions, not lecturer-provided requirements.
 
 ## Decision summary
 
@@ -23,19 +23,19 @@
 | Demo event and collection capacity | SRS BR-05/06 requires configured capacity and no overbooking. | Use approved XMUM Demo Marathon 2027 configuration: category capacities 10/10/5 and five 2027-03-19 slots of capacity 5, total 25. | APPROVED | Seed/validate configuration in TECH-02. |
 | Timezone and timestamps | SRS BR-07 requires event timezone/dates and future slots in booking window. | Use `Asia/Kuala_Lumpur`; store UTC ISO-8601 timestamps and display event-local time; use approved window 2026-11-15 00:00 to 2027-03-18 23:59 local time. | APPROVED | Retain documented UTC conversion convention. |
 | Cancellation/rebooking | SRS calls collection-slot modification optional, not MVP. | Exclude cancellation, modification and rebooking; retain one booking per confirmed entry. | APPROVED | Do not add cancellation states or flows. |
-| SRS v2.0 | SRS v2.0 is unavailable. | Use v1.0 as provisional requirements source and reconcile this baseline when v2.0 is supplied. | PENDING | Obtain/review SRS v2.0 before any formal requirements claim. |
+| SRS v2.0 | SRS v2.0 is stored at `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf` and was reviewed in DEV-01c. | Reconcile this baseline against SRS v2.0; FR/BR wording unchanged. | RESOLVED (DEV-01c) | Requirements alignment recorded in `REQUIREMENTS_ALIGNMENT.md`. |
 
 ## Shared database infrastructure readiness
 
-The Flask modular monolith, built-in `sqlite3`, six core tables, foreign keys, UTC convention, `BEGIN IMMEDIATE` capacity transactions, approved field/configuration/status decisions and seed-validation strategy are ready for shared database infrastructure. F06 administrator UI/role design remains deferred and does not block core participant infrastructure. SRS v2.0 reconciliation is pending but does not prevent implementation of this approved team baseline.
+The Flask modular monolith, built-in `sqlite3`, six core tables, foreign keys, UTC convention, `BEGIN IMMEDIATE` capacity transactions, approved field/configuration/status decisions and seed-validation strategy are implemented and tested in DEV-01. F06 administrator UI/role design remains deferred and does not block core participant infrastructure. SRS v2.0 reconciliation was completed in DEV-01c.
 
 ## Consistency and traceability check
 
-- The requirements alignment extracts FR-01–FR-18 and BR-01–BR-08 from SRS v1.0 and maps them to modules, owners and tests.
+- The requirements alignment extracts FR-01–FR-18 and BR-01–BR-08 from SRS v2.0 (FR/BR wording unchanged from v1.0) and maps them to modules, owners and tests.
 - The architecture supports SRS automatic confirmation, one category per user/event, one booking per confirmed entry, predefined capacity and future/window validation.
 - The five-slot configuration totals 25, matching approved category capacity 25.
 - Username registration is an approved team addition beyond SRS v1.0. F06 administrator role/UI is deliberately deferred.
 
 ## Remaining OPEN item
 
-- [ ] Review SRS v2.0 when supplied and reconcile any changed FR/BR wording before making a formal authoritative-requirements claim.
+- [x] Review SRS v2.0 when supplied and reconcile any changed FR/BR wording before making a formal authoritative-requirements claim. Completed in DEV-01c; SRS v2.0 is stored in `docs/requirements/`.

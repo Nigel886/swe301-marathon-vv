@@ -6,7 +6,9 @@ from app import create_app
 
 
 def test_application_factory_creates_flask_app():
-    assert isinstance(create_app(), Flask)
+    application = create_app({"TESTING": True, "SECRET_KEY": "test-only-secret-key"})
+
+    assert isinstance(application, Flask)
 
 
 def test_health_endpoint_returns_deterministic_success(client):

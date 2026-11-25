@@ -1,16 +1,16 @@
-# TECH-01 Architecture Overview — DRAFT
+# Architecture Overview — APPROVED BASELINE (v1.1)
 
-**Status:** DRAFT for review by Yan Nachuan（严纳川） before implementation.
+**Status:** Approved architecture baseline. Shared infrastructure is implemented and tested (DEV-01c); the feature modules for F01–F05 remain to be implemented by Hu Rui and Jin Shihao.
 
 **Scope:** SWE301 SA3 Marathon Race Entry and Kit Collection Booking System.
 
-**Confirmed baseline:** Flask 3.1.2, Jinja/HTML/CSS/JavaScript, SQLite and pytest. Only `/health` exists today.
+**Confirmed baseline:** Flask 3.1.2, Jinja/HTML/CSS/JavaScript, SQLite and pytest. The shared infrastructure (application factory, SQLite access, seed CLI, time utilities, error pages and base template) exists; `GET /health` is currently the only public route. Feature routes are not implemented yet.
 
 ## Purpose and limits
 
-This design supports the confirmed initial scope: F01 user registration, F02 login/logout, F03 marathon race entry and F05 race-kit collection booking. It is a design proposal, not an approved SRS. SRS v2.0 is not present in the repository and has not been reviewed.
+This design supports the confirmed initial scope: F01 user registration, F02 login/logout, F03 marathon race entry and F05 race-kit collection booking. It implements the approved SRS v2.0 baseline stored at `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`, which preserves the v1.0 FR/BR wording and lists the approved TECH-01 supplements explicitly.
 
-The **MVP Development Baseline v1.0** is approved by the Technical Lead as a team implementation decision: registration uses name, username, email, password and confirmation; login uses Email + Password; one category per participant/event is automatically `Confirmed`; one `Booked` collection slot per confirmed entry is allowed; capacities are preconfigured and enforced; booking uses a future slot within the approved window; participant access is own-record only; F06 administrator UI, payment, race timing, complex administration, cancellation, modification and rebooking are excluded. These team decisions remain subject to future SRS v2.0 reconciliation.
+The **MVP Development Baseline** is approved by the Technical Lead as a team implementation decision: registration uses name, username, email, password and confirmation; login uses Email + Password; one category per participant/event is automatically `Confirmed`; one `Booked` collection slot per confirmed entry is allowed; capacities are preconfigured and enforced; booking uses a future slot within the approved window; participant access is own-record only; F06 administrator UI, payment, race timing, complex administration, cancellation, modification and rebooking are excluded. These decisions were reconciled against SRS v2.0 in DEV-01c; see `docs/requirements/REQUIREMENTS_ALIGNMENT.md`.
 
 No third-party code is adopted. The open-source review informs the patterns only: server-side identity, database uniqueness, short transactions and isolated pytest databases.
 
@@ -68,11 +68,29 @@ sequenceDiagram
 ## Cross-cutting rules
 
 - Routes obtain the runner identity from the signed server session, never from an HTML hidden field or path value.
-- State-changing forms use POST, server-side validation and Flask-WTF `CSRFProtect`. Successful submissions use POST/Redirect/GET plus flash feedback. The approved dependency is not installed until TECH-02.
+- State-changing forms use POST, server-side validation and Flask-WTF `CSRFProtect`. Successful submissions use POST/Redirect/GET plus flash feedback. Flask-WTF 1.3.0 is installed and CSRF is enabled for every request, including in tests.
 - Parameterized SQL is required. Passwords are only stored as secure hashes.
 - Database constraints are the final integrity authority; friendly pre-validation cannot replace them.
 - Category entry capacity, booking capacity and their respective inserts are protected by short SQLite transactions. An unsuccessful request must not leave a partial reservation or consume capacity.
 - All implementation work occurs on short-lived feature branches with tests and PR evidence; this document does not authorise coding directly on `main`.
+
+## Current implementation status (DEV-01c)
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Application factory, configuration, secret handling, CSRF | Implemented and tested | `app/__init__.py`, `app/config.py`, `tests/test_config.py` |
+| SQLite connection lifecycle, six-table schema, transactions | Implemented and tested | `app/db.py`, `tests/test_database.py` |
+| Approved seed data, natural-key idempotency, `init-db` / `seed-db` | Implemented and tested (sequential idempotency only) | `app/seed.py`, `app/cli.py`, `tests/test_seed.py`, `tests/test_cli.py` |
+| UTC/timezone utilities and booking-window boundaries | Implemented and tested | `app/timeutil.py`, `tests/test_time.py` |
+| Domain error types, 404/500 pages | Implemented and tested | `app/errors.py`, `app/templates/404.html`, `app/templates/500.html`, `tests/test_errors.py` |
+| Shared base template and stylesheet | Implemented and tested | `app/templates/base.html`, `app/static/css/style.css`, `tests/test_templates.py` |
+| Shared pytest fixtures | Implemented and tested | `tests/conftest.py`, `tests/test_fixtures.py` |
+| F01 registration, F02 login/logout | **Not implemented** | `app/auth.py` is a placeholder |
+| F03 race entry, F04 own-entry view | **Not implemented** | `app/race.py` is a placeholder |
+| F05 kit collection booking | **Not implemented** | `app/booking.py` is a placeholder |
+| F06 administrator interface | Deferred / excluded from MVP | — |
+
+The database schema and shared helpers do **not** constitute implementation of FR-01 to FR-17; those requirements become implemented only when their routes and tests exist.
 
 ## Deliberately excluded from the MVP
 
@@ -80,4 +98,5 @@ Online payments, race timing, complex administration and booking modification ar
 
 ## Open review questions
 
-1. SRS v2.0 verification/reconciliation remains pending; no authoritative-requirements claim is made until it is reviewed.
+1. ~~SRS v2.0 verification/reconciliation~~ — resolved in DEV-01c: SRS v2.0 is stored in `docs/requirements/` and reconciled in `REQUIREMENTS_ALIGNMENT.md`.
+2. Exact user-facing error wording and route-level UX details remain open (ADR OPEN-02) and are agreed during feature implementation review.

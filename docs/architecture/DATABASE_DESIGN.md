@@ -1,12 +1,12 @@
-# TECH-01 Database Design — DRAFT
+# Database Design — IMPLEMENTED SCHEMA (DEV-01c)
 
-**Status:** DRAFT; proposed schema for Yan Nachuan（严纳川） to review before migration or model code.
+**Status:** The six-table schema is implemented in `app/db.py` and covered by `tests/test_database.py`. This document remains the reference model; structural changes require Technical Lead review.
 
 ## Requirements baseline and limits
 
-SRS v2.0 is not in this repository and has not been reviewed. The **MVP Development Baseline v1.0** is approved by the Technical Lead as a team implementation decision: one race category per participant per event; valid entries are `Confirmed`; booking needs that confirmed entry; one `Booked` slot per entry; category/slot capacity is enforced; categories/slots are preconfigured; and booking needs a future slot within the approved window. The source requirements remain SRS v1.0 provisional until SRS v2.0 reconciliation.
+SRS v2.0 is stored at `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf` and was reviewed in DEV-01c; it preserves the FR/BR wording and identifiers of v1.0 and lists the approved TECH-01 supplements explicitly. The **MVP Development Baseline** is approved by the Technical Lead as a team implementation decision: one race category per participant per event; valid entries are `Confirmed`; booking needs that confirmed entry; one `Booked` slot per entry; category/slot capacity is enforced; categories/slots are preconfigured; and booking needs a future slot within the approved window.
 
-Approved demo values are XMUM Demo Marathon 2027 on 2027-03-21; category capacities 5 KM/10 KM/Half Marathon = 10/10/5; collection date 2027-03-19; five 09:00–14:00 hourly slots each capacity 5; and the documented local booking window. This schema is still a DRAFT design, not a migration.
+Approved demo values are XMUM Demo Marathon 2027 on 2027-03-21; category capacities 5 KM/10 KM/Half Marathon = 10/10/5; collection date 2027-03-19; five 09:00–14:00 hourly slots each capacity 5; and the booking window from 2026-11-15 00:00 to 2027-03-18 23:59 `Asia/Kuala_Lumpur` (closed exclusively at `2027-03-18T16:00:00Z`, ADR-11). These values are inserted by `flask seed-db` from `app/seed.py`.
 
 ## ERD
 
@@ -77,7 +77,7 @@ All identifiers are `INTEGER PRIMARY KEY`. Parse and validate timestamps in Pyth
 | Table | Proposed fields | Integrity rules |
 | --- | --- | --- |
 | `users` | `id`, `name TEXT NOT NULL`, `username TEXT NOT NULL`, `email TEXT NOT NULL`, `password_hash TEXT NOT NULL`, `status TEXT NOT NULL`, `created_at TEXT NOT NULL` | `UNIQUE(username)` and `UNIQUE(email)`; trim and compare username/email case-insensitively. Name is 1–100; username is 3–30 ASCII letters/digits/underscore; password is at least 8 characters with letters and digits; never store plaintext passwords. |
-| `events` | `id`, `name TEXT NOT NULL`, `event_date TEXT NOT NULL`, `timezone TEXT NOT NULL`, `booking_opens_at TEXT NOT NULL`, `booking_closes_at TEXT NOT NULL`, `status TEXT NOT NULL` | `CHECK(booking_opens_at < booking_closes_at)` under the chosen ISO convention. Exact values/statuses are **OPEN**. |
+| `events` | `id`, `name TEXT NOT NULL`, `event_date TEXT NOT NULL`, `timezone TEXT NOT NULL`, `booking_opens_at TEXT NOT NULL`, `booking_closes_at TEXT NOT NULL`, `status TEXT NOT NULL` | `CHECK(booking_opens_at < booking_closes_at)` under the chosen ISO convention. Approved values are seeded from `app/seed.py`; the `status` value is the ADR-10 technical convention, not an SRS state. |
 | `race_categories` | `id`, `event_id INTEGER NOT NULL`, `name TEXT NOT NULL`, `capacity INTEGER NOT NULL`, `remaining_capacity INTEGER NOT NULL`, `status TEXT NOT NULL` | FK to `events`; `UNIQUE(event_id, name)`; `CHECK(capacity >= 0)`, `CHECK(remaining_capacity BETWEEN 0 AND capacity)`; unique `(id, event_id)` supports cross-event composite FKs. |
 | `race_entries` | `id`, `user_id INTEGER NOT NULL`, `event_id INTEGER NOT NULL`, `race_category_id INTEGER NOT NULL`, `status TEXT NOT NULL`, `created_at TEXT NOT NULL` | FK to `users`/`events`; composite FK `(race_category_id, event_id)` to category; `UNIQUE(user_id, event_id)` implements one category per event; unique `(id, event_id)` supports booking consistency. Valid entries use `Confirmed`. |
 | `collection_slots` | `id`, `event_id INTEGER NOT NULL`, `starts_at TEXT NOT NULL`, `ends_at TEXT NOT NULL`, `capacity INTEGER NOT NULL`, `remaining_capacity INTEGER NOT NULL`, `status TEXT NOT NULL` | FK to `events`; `CHECK(starts_at < ends_at)`, non-negative/bounded capacity checks, `UNIQUE(event_id, starts_at)` if approved as the slot identity, and unique `(id, event_id)` for composite FKs. Slot must be preconfigured and future/in-window at booking time. |
@@ -89,7 +89,7 @@ All identifiers are `INTEGER PRIMARY KEY`. Parse and validate timestamps in Pyth
 - Query a participant's entry/booking through `users.id` from the server session. Foreign keys record ownership, but route/service queries must constrain every read/write to that authenticated `user_id`.
 - Enable `PRAGMA foreign_keys = ON` on every `sqlite3` connection; SQLite otherwise does not enforce declared FKs.
 - SQLite automatically indexes primary keys and `UNIQUE` constraints. Do **not** add redundant indexes for `race_entries(user_id, event_id)` or `bookings(race_entry_id)` because their unique constraints already cover those lookups.
-- Proposed non-redundant indexes are `race_categories(event_id, status)` and `collection_slots(event_id, status, starts_at)` for selecting configured, available records. Add more only after a measured need.
+- **Index decision (DEV-01c, ADR-13):** the previously proposed `race_categories(event_id, status)` and `collection_slots(event_id, status, starts_at)` indexes were **not added**. The natural-key `UNIQUE` constraints already index the lookup paths, a per-event query returns at most three categories and five slots, and no measured query evidence exists in the MVP. Add indexes only with measured evidence and a recorded decision.
 
 ## Capacity and transaction strategy
 
@@ -103,8 +103,18 @@ The `UNIQUE(race_entry_id)` design is intentionally simple for the MVP. If cance
 
 ## Seed-data validation
 
-Initialization must validate every preconfigured record before it becomes selectable: `capacity >= 0`; initial `remaining_capacity == capacity`; `booking_opens_at` precedes `booking_closes_at`; each collection slot `starts_at` precedes `ends_at`; and every configured category/slot references a valid event. Timestamp values are parsed/validated in Python and converted to the selected UTC storage representation before insertion. Final event names, dates, capacities and account limits remain unspecified.
+Initialization must validate every preconfigured record before it becomes selectable: `capacity >= 0`; initial `remaining_capacity == capacity`; `booking_opens_at` precedes `booking_closes_at`; each collection slot `starts_at` precedes `ends_at`; and every configured category/slot references a valid event. Timestamp values are parsed/validated in Python and converted to the selected UTC storage representation before insertion. The approved event, capacities, slots and account limits are specified in `MVP_CONFIGURATION.md` and inserted by `app/seed.py`.
 
-## Remaining OPEN item
+## Seed data, idempotency and status conventions
 
-- SRS v2.0 reconciliation remains pending. The approved baseline retains stored `remaining_capacity` for atomic decrement; any later redesign requires Technical Lead review.
+`flask seed-db` implements FR-18: it inserts the approved event, three race categories and five collection slots in one transaction, or verifies existing rows. Natural keys are the event `name`, `(event_id, name)` for categories and `(event_id, starts_at)` for slots. Matching rows are left untouched, including their live `remaining_capacity`. A conflicting field raises `SeedConflictError`, rolls back and does not modify the stored row.
+
+Records outside the approved configuration are reported as informational warnings and are never deleted; the seed routine never removes participant data. Idempotency is tested for sequential runs only — it does not by itself prove that two concurrent seed processes are safe.
+
+Only the race-entry (`Confirmed`) and booking (`Booked`) statuses come from the SRS. `users.status`, `events.status`, `race_categories.status` and `collection_slots.status` use the recorded technical convention (`Active`, `Configured`) from ADR-10; they are not business states and have no transitions.
+
+## Remaining OPEN items
+
+- ~~SRS v2.0 reconciliation~~ — resolved in DEV-01c; SRS v2.0 is stored at `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf` and reconciled in `REQUIREMENTS_ALIGNMENT.md`.
+- The approved baseline retains stored `remaining_capacity` for atomic decrement; any later redesign requires Technical Lead review.
+- No extra indexes are defined for the MVP (ADR-13); revisit only with measured evidence.

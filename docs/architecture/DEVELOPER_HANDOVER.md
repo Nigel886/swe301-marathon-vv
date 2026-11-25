@@ -1,61 +1,121 @@
-# TECH-01 Developer Handover — DRAFT
+# Developer Handover — Shared Infrastructure Complete (DEV-01c)
 
-**Status:** DRAFT for review by Yan Nachuan（严纳川） before feature implementation. This handover allocates responsibilities; it does not start business development or replace an approved SRS.
+**Status:** Shared infrastructure (DEV-01) is implemented and tested. No participant-facing feature is implemented yet. This document is the contract between Yan Nachuan (shared infrastructure), Hu Rui (F01/F02) and Jin Shihao (F03/F04/F05).
 
-## Shared preparation and boundaries
+**Authoritative requirements:** `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`.
+**Approved configuration:** `docs/requirements/MVP_CONFIGURATION.md` (v1.1).
 
-| Shared item | Technical Lead / Test Leader: Yan Nachuan（严纳川） | Developer contribution boundary |
+## 1. File ownership
+
+| Files | Owner | Rule |
 | --- | --- | --- |
-| Architecture and interfaces | Maintain approved MVP Development Baseline v1.0, protect module contracts and record decisions/traceability. | Hu/Jin implement their own assigned module behavior; do not copy external code. |
-| Shared infrastructure | May implement shared database infrastructure, configuration and common security/test utilities; records actual contribution through commits/tests. | Hu/Jin consume approved helpers rather than duplicate connection/session/security setup. |
-| Integration/quality | Leads integration and acceptance; defines evidence, reviews PRs and coordinates cross-module tests/traceability. | Each developer supplies focused tests, test output, known limitations and self-review. |
+| `app/__init__.py`, `app/config.py`, `app/db.py`, `app/seed.py`, `app/timeutil.py`, `app/cli.py`, `app/errors.py` | Yan | Shared infrastructure. Do not edit without review. |
+| `app/templates/base.html`, `app/templates/404.html`, `app/templates/500.html`, `app/static/css/style.css` | Yan | Shared layout and styles. Extend it; do not fork or duplicate it. |
+| `tests/conftest.py`, `pytest.ini`, `requirements*.txt`, `README.md`, architecture docs | Yan | Shared test and dependency setup. |
+| `app/auth.py`, `app/templates/auth/`, `tests/test_auth.py` | Hu Rui | F01 registration, F02 login/logout, authentication guards. |
+| `app/race.py`, `app/templates/race/`, `tests/test_race.py` | Jin Shihao | F03 race entry, F04 own-entry view. |
+| `app/booking.py`, `app/templates/booking/`, `tests/test_booking.py` | Jin Shihao | F05 kit collection booking. |
 
-## Hu Rui（胡瑞） — Authentication
+Add a blueprint named `bp` in your module; the factory registers it automatically. Do not edit the factory to register blueprints.
 
-| Item | Handover contract |
-| --- | --- |
-| Assigned modules/files | Future `app/auth.py`, its Jinja templates/static form assets, authentication-focused pytest tests and approved shared-interface integration. Do not change Jin's feature routes or Yan's shared infrastructure without review. |
-| Required interfaces | Provide registration/login/logout routes and the shared `get_current_user()`-style contract described in [MODULE_INTERFACES.md](MODULE_INTERFACES.md). Protected modules need only a verified session user identity. |
-| Dependencies | Approved `users` schema; Yan's shared configuration/database utilities; environment/test `SECRET_KEY`; proposed CSRF approach if approved; password-hash utility from Flask/Werkzeug or another approved mechanism. |
-| Acceptance criteria | Password is hashed; duplicate account is safely handled; session identity is server-derived; logout clears it; protected access is rejected/redirected; no plaintext password/hash is rendered. |
-| Minimum tests | Valid registration; duplicate registration; valid login; unknown/wrong-password generic failure; logout; protected route without login; no password/hash in response. |
-| PR evidence | Linked Issue/requirement, changed-file summary, pytest command/output, test data/setup notes, security review of secrets/session/CSRF, traceability update and reviewer approval. |
+## 2. EXISTING interfaces — implemented and tested
 
-## Jin Shihao（金世皓） — Race Entry and Kit Collection Booking
+These are stable contracts you may rely on today.
 
-| Item | Race Entry | Kit Collection Booking |
+| Interface | Location | Contract |
 | --- | --- | --- |
-| Assigned modules/files | Future `app/race.py`, race templates, race pytest tests. | Future `app/booking.py`, booking templates, booking pytest tests. |
-| Required interface | Consume authenticated identity; expose a confirmed entry for the current user/event. | Consume the confirmed-entry contract; own slot reservation and booking confirmation. |
-| Dependencies | Yan's shared database/configuration utilities; approved events/categories/entries schema; Hu's session identity contract. | Yan's shared database/configuration utilities; approved entries/slots/bookings schema, Hu's identity contract and race-entry eligibility contract. |
-| Acceptance criteria | Category matches event; entry belongs to session user; duplicate rule is database-enforced; own entry view only. | Slot belongs to entry event; booking belongs to session user; duplicate rule/capacity are transaction-safe; no partial state on failure. |
-| Minimum tests | Login required; valid entry; invalid category/event; duplicate entry; another user's entry inaccessible. | Login required; entry ownership; valid booking; full slot; duplicate booking; cross-event slot rejection; rollback/capacity integrity. |
-| PR evidence | Requirement and interface evidence, pytest output, database-constraint/error cases, traceability/handover update and review by Hu/Yan. | Transaction/rollback evidence, capacity test evidence, traceability/handover update and review by Hu/Yan. |
+| `create_app(test_config=None)` | `app/__init__.py` | Builds the app; rejects a missing secret; installs CSRF, error handlers, CLI and discovered blueprints. |
+| `get_db()` | `app/db.py` | Per-app-context SQLite connection, `Row` factory, foreign keys ON. Never open your own connection. |
+| `init_db()` | `app/db.py` | Creates the six-table schema idempotently. |
+| `immediate_transaction(connection=None)` | `app/db.py` | `BEGIN IMMEDIATE`; commit on success, rollback on any exception or failed commit. Required for capacity writes. |
+| `seed_mvp_data(connection=None)` | `app/seed.py` | Idempotent approved seed; `SeedConflictError` on conflicting configuration. |
+| `get_seeded_event(db)` | `app/seed.py` | Returns the configured demo event; raises when missing or ambiguous; never creates data. |
+| `utc_now()`, `utc_now_iso()`, `parse_utc()`, `format_utc()`, `to_local()`, `format_local()` | `app/timeutil.py` | Canonical UTC storage and `Asia/Kuala_Lumpur` display. |
+| `is_slot_in_future(starts_at, *, now=None)` | `app/timeutil.py` | Strict future check with an injectable clock. |
+| `is_in_booking_window(moment, opens_at, closes_at)` | `app/timeutil.py` | `opens_at <= moment < closes_at`; closing boundary is exclusive. |
+| `is_booking_window_open(opens_at, closes_at, *, now=None)` | `app/timeutil.py` | Convenience wrapper using the current (or injected) instant. |
+| `DomainError`, `CapacityExceeded`, `DuplicateRecord`, `UnknownRecord`, `WindowClosed` | `app/errors.py` | Safe conflict types for expected failures. |
+| `init-db`, `seed-db` | `app/cli.py` | Schema creation and approved seeding. |
+| Session key | `session["user_id"]` | The authenticated user id. Only `app/auth.py` writes it in production code. |
+| Base template | `app/templates/base.html` | Blocks `title`, `content`, `scripts`; flashes rendered centrally. Add pages with `{% extends "base.html" %}`. |
 
-## Yan Nachuan（严纳川） — Technical Lead / Test Leader
+## 3. PROPOSED interfaces — Hu Rui must implement (none exists yet)
 
-| Area | Required action |
+`app/auth.py` is a placeholder. These names are agreed; they are **not** working today.
+
+| Proposed interface | Purpose |
 | --- | --- |
-| Before implementation | Use approved MVP Development Baseline v1.0; record SRS v1.0 traceability; keep SRS v2.0 reconciliation pending; approve only remaining UX details. |
-| During implementation | Implement shared database infrastructure, configuration and common security/test utilities where approved; review feature branches/PRs for scope, original authorship, module boundaries, database integrity, security and evidence. Record own coding contribution through commits/tests; do not take over Hu/Jin feature implementations. |
-| Integration | Verify shared database setup and isolated test fixtures; run integration tests; ensure failed booking leaves no partial booking/capacity mutation; update testing handover/fix log as appropriate. |
-| Acceptance | Confirm each PR links a requirement, has relevant passing tests, documents limitations and has no secrets/database artifacts/third-party code. |
+| `bp` blueprint | Registration, login and logout routes. |
+| `current_user_id() -> int \| None` | Read the authenticated id from `session["user_id"]`. |
+| `current_user() -> sqlite3.Row \| None` | Load the session user through `get_db()`. |
+| `login_required(view)` | Redirect anonymous users to `GET /login`; never trust a submitted user id. |
+| `login_user(user_id)` / `logout_user()` | Establish and clear the session identity. |
+| Password hashing | `werkzeug.security.generate_password_hash` / `check_password_hash`; never store or render plaintext. |
 
-## Suggested implementation order
+Requirements: FR-01–FR-05, BR-01, BR-08. Validation policy: `MVP_CONFIGURATION.md` account section. Protected views must call `login_required`; Jin's modules may import it only after Hu delivers it.
 
-1. Yan confirms the approved MVP Development Baseline v1.0 record and keeps SRS v2.0 reconciliation pending.
-2. Agree and review shared database/setup contract and isolated pytest fixture approach.
-3. Hu delivers authentication and its tests on a focused branch.
-4. Jin delivers race entry using the agreed identity contract.
-5. Jin delivers kit booking using the agreed entry contract and transaction design.
-6. Yan coordinates integration, regression checks, traceability and handover evidence.
+## 4. PROPOSED interfaces — Jin Shihao must implement (none exists yet)
 
-## Handover checklist
+`app/race.py` and `app/booking.py` are placeholders.
 
-- [ ] SRS rule and acceptance criteria linked; unresolved assumptions stated.
-- [ ] Feature branch/Issue/PR references recorded.
-- [ ] Interface contract unchanged or approved by Yan and affected developer.
-- [ ] Relevant pytest tests pass with isolated test data.
-- [ ] Database constraints and expected error/rollback cases are tested.
-- [ ] Secrets, personal data, databases, caches and third-party source are absent.
-- [ ] Reviewer evidence and testing-handover checklist are complete.
+| Proposed interface | Purpose |
+| --- | --- |
+| `bp` blueprint | Race listing/entry/own-entry routes. |
+| `get_confirmed_entry_for_user(user_id, event_id) -> sqlite3.Row \| None` | Entry eligibility contract consumed by booking. |
+| `reserve_slot_for_entry(...)` (internal) | Ownership/event/window checks plus atomic capacity reservation and booking insert. |
+
+Requirements: FR-07–FR-16, BR-02–BR-07. Use `get_seeded_event(get_db())` rather than assuming `event_id = 1`. Capacity writes must follow the shared transaction contract:
+
+```sql
+UPDATE race_categories
+SET remaining_capacity = remaining_capacity - 1
+WHERE id = ? AND remaining_capacity > 0;
+-- require cursor.rowcount == 1, then INSERT the entry in the same transaction
+```
+
+If `rowcount` is not 1, raise `CapacityExceeded` and let the transaction roll back. The same pattern applies to `collection_slots` for bookings. Do not compute capacity in Python before the update.
+
+## 5. Integration rules
+
+1. Identity comes only from `session["user_id"]`; never from a form field, query string or path segment.
+2. Use parameterized SQL only; never build SQL with string formatting.
+3. Do not create your own connection manager, configuration loader, CSRF setup, time helper or seed routine.
+4. Do not seed data inside a request handler; run `flask seed-db` instead.
+5. Every state-changing form is POST with a CSRF token and follows POST/Redirect/GET with flash feedback.
+6. Store UTC via `format_utc()`/`utc_now_iso()`; display with `format_local()`.
+7. Raise `app.errors` types for expected conflicts and map them to safe messages; unexpected errors reach the generic 500 page. Never expose SQL, paths, credentials or another participant's data.
+8. Extend `base.html`; do not add CSS/JavaScript frameworks or duplicate layout markup.
+9. Tests must not disable CSRF globally and must not depend on execution order.
+
+## 6. Test fixtures (implemented)
+
+| Fixture | Purpose |
+| --- | --- |
+| `app` | Isolated app with its own SQLite file and schema. |
+| `client` | Flask test client. |
+| `db` | Database connection inside an active app context. |
+| `seeded_event` | Approved event seeded; returns the event row. |
+| `user_factory` | Persists a user with a securely hashed password. |
+| `login_as(user)` | Test-only: writes `session["user_id"]`. Never used by application code. |
+| `authenticated_client` | Client with a session backed by a real user row. |
+| `csrf_token()` | Valid token for the test client's session. |
+| `fixed_now` | Deterministic instant inside the approved booking window. |
+
+## 7. Definition of done for a feature PR
+
+- Linked requirement IDs and a short acceptance note.
+- Feature tests in your own test file, passing with CSRF enabled.
+- `python -m pytest -q` output attached; no regressions.
+- No secrets, generated databases, `.venv` content or `.pytest_tmp` files added.
+- Shared interfaces unchanged, or the change reviewed by Yan.
+- Traceability matrix row updated with test evidence.
+- Self-review plus one reviewer approval (Yan for integration/quality).
+
+## 8. Handover checklist
+
+- [x] Shared database layer, seed, time utilities, errors, template and fixtures implemented and tested.
+- [x] Session key agreed (`user_id`); test-only login helper documented.
+- [x] Interface ownership and file boundaries recorded.
+- [ ] Hu Rui: authentication blueprint, guards and tests.
+- [ ] Jin Shihao: race entry and booking blueprints, capacity transactions and tests.
+- [ ] Yan Nachuan: integration review, traceability evidence and PR approval.
