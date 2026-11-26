@@ -12,6 +12,8 @@ credentials or another participant's data.
 
 from __future__ import annotations
 
+import sqlite3
+
 from flask import Flask, render_template
 
 
@@ -47,6 +49,15 @@ class WindowClosed(DomainError):
     """The action is outside the approved booking window."""
 
     default_message = "The booking window is not open."
+
+
+def retry_on_database_contention(error: sqlite3.OperationalError):
+    """Show a safe retry page for SQLite locks on an opted-in blueprint."""
+    # Extended SQLite result codes retain the primary code in the low byte.
+    primary_code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+    if primary_code not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        raise error
+    return render_template("database_busy.html"), 503, {"Retry-After": "1"}
 
 
 def register_error_handlers(app: Flask) -> None:

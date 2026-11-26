@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import sqlite3
 from threading import Barrier
 
@@ -185,6 +186,48 @@ def test_capacity_rolls_back_when_booking_insert_fails(db, user_factory, race_da
     assert db.execute(
         "SELECT remaining_capacity FROM collection_slots WHERE id = ?", (slot,)
     ).fetchone()[0] == 5
+
+
+@pytest.mark.parametrize("feature", ["race", "booking"])
+def test_busy_database_prompts_safe_retry(
+    feature, app, db, authenticated_client, form_token, race_data,
+):
+    event, category, slot = race_data
+    client = authenticated_client
+    if feature == "booking":
+        submit(client, form_token, f"/races/{event}/entry", category_id=category)
+        url = f"/races/{event}/collection-booking"
+        fields = {"slot_id": slot}
+        inventory, records, row_id = "collection_slots", "bookings", slot
+    else:
+        url = f"/races/{event}/entry"
+        fields = {"category_id": category}
+        inventory, records, row_id = "race_categories", "race_entries", category
+
+    def count_and_capacity():
+        count = db.execute(f"SELECT count(*) FROM {records}").fetchone()[0]
+        remaining = db.execute(
+            f"SELECT remaining_capacity FROM {inventory} WHERE id = ?", (row_id,)
+        ).fetchone()[0]
+        return count, remaining
+
+    before = count_and_capacity()
+    db.execute("PRAGMA busy_timeout = 0")
+    with closing(sqlite3.connect(app.config["DATABASE"], isolation_level=None)) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        try:
+            response = submit(client, form_token, url, **fields)
+            assert response.status_code == 503
+            assert response.headers["Retry-After"] == "1"
+            assert b"Please try again shortly" in response.data
+            assert b"database is locked" not in response.data
+            assert not db.in_transaction
+            assert count_and_capacity() == before
+        finally:
+            writer.rollback()
+
+    assert submit(client, form_token, url, **fields).location.startswith("/my/")
+    assert count_and_capacity() == (before[0] + 1, before[1] - 1)
 
 
 def test_two_concurrent_bookings_for_last_place(app, db, user_factory, race_data):

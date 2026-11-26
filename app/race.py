@@ -5,12 +5,15 @@ import sqlite3
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from .db import get_db, immediate_transaction
-from .errors import CapacityExceeded, DomainError, DuplicateRecord, UnknownRecord
+from .errors import (
+    CapacityExceeded, DomainError, DuplicateRecord, UnknownRecord, retry_on_database_contention,
+)
 from .participant import require_participant, selection_id
 from .timeutil import utc_now_iso
 
 bp = Blueprint("race", __name__)
 bp.before_request(require_participant)
+bp.register_error_handler(sqlite3.OperationalError, retry_on_database_contention)
 
 
 def get_event(event_id: int) -> sqlite3.Row | None:

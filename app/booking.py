@@ -7,12 +7,16 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
 
 from . import timeutil
 from .db import get_db, immediate_transaction
-from .errors import CapacityExceeded, DomainError, DuplicateRecord, UnknownRecord, WindowClosed
+from .errors import (
+    CapacityExceeded, DomainError, DuplicateRecord, UnknownRecord, WindowClosed,
+    retry_on_database_contention,
+)
 from .participant import require_participant, selection_id
 from .race import get_confirmed_entry_for_user, get_event
 
 bp = Blueprint("booking", __name__)
 bp.before_request(require_participant)
+bp.register_error_handler(sqlite3.OperationalError, retry_on_database_contention)
 
 
 def _own_booking(user_id: int, event_id: int) -> sqlite3.Row | None:

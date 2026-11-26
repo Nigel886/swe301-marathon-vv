@@ -13,6 +13,7 @@ The **MVP Development Baseline** is an approved team implementation decision: Em
 | Unauthorised record | Return a non-disclosing 404 page for another participant's record; do not reveal its ownership/existence. | No write. |
 | Invalid/missing input or unknown selectable record | Re-render/redirect with field-safe validation feedback. | No write. |
 | Duplicate/full/window conflict | Re-render/redirect with a clear conflict message. | No write; rollback any started transaction. |
+| SQLite busy or locked on a race or booking route | HTTP 503 with `Retry-After: 1`, a friendly retry message and a link to the race list. | Rolls back any started transaction. The user can return and retry the action. |
 | Unexpected database/server error | Generic error page/message; log only non-secret diagnostic detail under approved practice. | Rollback. |
 
 Every state-changing form has CSRF protection. User identity always comes from the server-side session as `session["user_id"]` (exposed by the proposed `current_user_id()` helper); no form, query string or path value authorises acting for another user. Use parameterized SQL and server-side validation.

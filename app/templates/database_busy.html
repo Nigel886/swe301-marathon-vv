@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Service temporarily busy{% endblock %}
+
+{% block content %}
+  <h1>Service temporarily busy</h1>
+  <p>Please try again shortly.</p>
+  <p><a href="{{ url_for('race.list_races') }}">Return to the race list</a></p>
+{% endblock %}
