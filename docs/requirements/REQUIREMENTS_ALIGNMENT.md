@@ -1,6 +1,6 @@
 # Requirements Alignment — SRS v2.0 RECONCILED (DEV-01c)
 
-**Status:** Reconciled against SRS v2.0 in DEV-01c. Shared infrastructure implementation status is recorded below; participant-facing features remain unimplemented.
+**Status:** Reconciled against SRS v2.0 in DEV-01c. Local DEV-02/03 adds F01/F02 authentication; review/publication is pending. Business-route source remains separate.
 
 **Primary source:** `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`, *Software Requirements Specification (SRS), Marathon Race Entry and Kit Collection Booking System*, Version 2.0 consolidated alignment edition, 13 November 2026. It preserves the FR/BR wording and identifiers of SRS v1.0 and lists the approved TECH-01 implementation decisions as explicit supplements. SRS v1.0 remains in `docs/requirements/` as historical material.
 
@@ -64,9 +64,9 @@ The source preserves the FR/BR IDs from v0.3, carried unchanged through v1.0 int
 | No payment, race timing, configuration editor or booking modification | Aligned. SRS excludes payment/timing and says no config editor is required; slot modification is optional, not MVP. | Retain exclusions. |
 | F06 treatment | SRS says F06 is planned read-only review and may be deferred; FR-17 is conditional. | Deferred in approved MVP. |
 
-## Implementation status (DEV-01c)
+## Implementation status (local DEV-02/03)
 
-Shared infrastructure only — **no participant-facing feature is implemented**.
+Shared infrastructure and **F01 registration / F02 login/logout** are implemented locally. No business-route source is merged into this branch.
 
 | Area | Status | Evidence |
 | --- | --- | --- |
@@ -76,14 +76,15 @@ Shared infrastructure only — **no participant-facing feature is implemented**.
 | Application factory, configuration, secret handling, CSRF | Implemented and tested | `app/__init__.py`, `app/config.py`, `tests/test_config.py` |
 | Domain error types, 404/500 pages, base template | Implemented and tested | `app/errors.py`, `app/templates/`, `tests/test_errors.py`, `tests/test_templates.py` |
 | Shared pytest fixtures | Implemented and tested | `tests/conftest.py`, `tests/test_fixtures.py` |
-| FR-01–FR-17 participant features | **Not implemented** | `app/auth.py`, `app/race.py`, `app/booking.py` are placeholders |
+| FR-01–FR-05 registration/authentication | Implemented and tested locally; review pending | `app/auth.py`, auth templates, `tests/test_auth.py` |
+| FR-07–FR-16 race/booking features | Not merged on this branch; interoperability tested in disposable snapshot | `scripts/check_auth_integration.py`, `scripts/auth_integration_cases.py` |
 
-The schema and shared helpers support FR-02, FR-09, FR-12, FR-14 and BR-02–BR-05 at the **constraint level only**. Those requirements become implemented when the corresponding routes, validation and tests exist; the traceability matrix records them as not implemented.
+FR-02 now has server-side validation and registration tests, including database uniqueness and rollback. FR-09/12/14 and BR-02–BR-05 still need the separate business routes for implementation; integration-snapshot evidence is labelled separately from this branch's implemented features.
 
 ## Requirements status and remaining blockers
 
 - **Authoritative source:** SRS v2.0 aligned baseline, 13 November 2026, stored at `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`. SRS v1.0 is retained as historical material.
 - **Reconciled:** DEV-01c. FR/BR wording is unchanged from v1.0; approved supplements are explicit in the document.
 - **Approved team decisions:** username/account policy, F06 deferral, `Confirmed`/`Booked` statuses, event configuration, cancellation/rebooking exclusion, timezone convention and Flask-WTF `CSRFProtect`.
-- **Remaining:** exact user-facing error wording and route-level UX details (OPEN-02), plus feature implementation F01–F05.
+- **Remaining:** review of the implemented auth messages/UX (OPEN-02), publication and integration of F01/F02, and business-module review/integration. Registration uses the approved letters-and-digits password policy; the provisional special-character wording in Issue #2 is not an extra requirement. Login uses Email + Password, as the baseline specifies despite provisional Username/Email wording in Issue #3.
 - **Traceability:** infrastructure evidence is recorded in `docs/development/requirements-traceability-matrix.md`; feature evidence is attached as each feature is implemented.

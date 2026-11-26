@@ -1,6 +1,6 @@
-# Module Interfaces — IMPLEMENTED SHARED CONTRACT + PROPOSED FEATURE ROUTES
+# Module Interfaces — Shared Infrastructure and Local DEV-02/03 Authentication
 
-**Status:** The shared interfaces in the first section are implemented and tested (DEV-01c). The feature routes and helpers below are **proposed** and not implemented; `app/auth.py`, `app/race.py` and `app/booking.py` are still placeholders. Pages are Jinja-rendered; successful form submissions follow POST/Redirect/GET (PRG). No SPA or public JSON API is proposed.
+**Status:** Shared infrastructure is implemented (DEV-01c). Authentication is implemented and tested locally (DEV-02/03), pending review/publication. Race/booking modules remain placeholders on this branch; compatibility with their separate branch is checked in a disposable integration snapshot. Pages use Jinja and successful form submissions follow POST/Redirect/GET (PRG).
 
 ## Requirements baseline and shared response policy
 
@@ -36,18 +36,26 @@ Every state-changing form has CSRF protection. User identity always comes from t
 
 Feature modules must not create their own SQLite connection managers, configuration loaders or CSRF setup.
 
-## Authentication module — Hu Rui（胡瑞）— PROPOSED, NOT IMPLEMENTED
+## Authentication module — Hu Rui（胡瑞）— IMPLEMENTED LOCALLY
 
-> **Proposed interfaces.** `session["user_id"]`, `current_user_id()`, `current_user()` and `login_required` are the agreed names, but none exists yet. Jin must not import them until Hu delivers them; tests may set the session key only through the pytest fixture.
+`app/auth.py` exports `bp`, `current_user_id()`, `current_user()`, `login_required(view)`, `login_user(user_id)` and `logout_user()`. The factory discovers `bp` automatically. `current_user()` caches only safe user columns for the current request, verifies the database row exists, and clears invalid session identities. `current_user_id()` returns that verified id or `None`. Only auth writes the production `session["user_id"]`; CSRF tokens/flash messages are separate session metadata. `current_user()` is the canonical helper name; there is no `get_current_user()` alias.
 
-| Proposed route / internal interface | Input | Output | Rules and dependencies |
+| Implemented route / internal interface | Input | Output | Rules and dependencies |
 | --- | --- | --- | --- |
 | `GET /register` | None | Registration form | Public Jinja page. |
-| `POST /register` | `name`, `username`, `email`, `password`, `password_confirmation`, CSRF token | PRG to login/approved success page | Name: trimmed 1–100; username: 3–30 ASCII letters/digits/underscore and case-insensitively unique; email: trimmed, format-valid and case-insensitively unique; password: at least 8 chars with letters and digits; confirmation must match. Hash password; do not add further password restrictions. |
-| `GET /login` | None | Email + Password form | Public Jinja page. |
-| `POST /login` | `email`, `password`, CSRF token | PRG to safe destination/own page; session established | Look up normalised email; use generic failure feedback for unknown email/wrong password; session stores minimal `user_id`. Depends on `users`, password verification, session and CSRF. |
+| `POST /register` | `name`, `username`, `email`, `password`, `password_confirmation`, CSRF token | 303 to `/login` on success; 200 form with errors otherwise | Trim name/username/email; normalise email and validate syntax without DNS. Name 1–100; username 3–30 ASCII letters/digits/underscore; case-insensitive username/email uniqueness. Password at least 8 chars with letters and digits, never trimmed; confirmation matches. Hash and insert atomically; duplicate failure leaves no partial row. No auto-login. |
+| `GET /login` | None | Email + Password form, or signed-in state | Signed-in state displays only the current user's identity and sign-out button. |
+| `POST /login` | `email`, `password`, CSRF token | 303 to `race.list_races` (`/races`) when registered; otherwise 303 to `/login` | Normalise email; verify password hash; generic unknown-account/wrong-password feedback. Clear old session before setting verified `user_id`. No client-supplied redirect destination is used. |
 | `POST /logout` | CSRF token | PRG to public page | Clears authenticated session; no state-changing GET. |
-| `get_current_user()` (internal) | Server session | Verified user identity or no identity | Shared protected-route check; modules never trust submitted user IDs. |
+| `current_user()` / `current_user_id()` | Signed session | Persisted identity or `None` | Reject non-integer, boolean, out-of-range and deleted-user identities. Never derive ownership from a submitted user ID. |
+| `login_required(view)` | Decorated view | View result or 302 to `/login` | Recheck identity on every request. Business queries still constrain their records to this identity. |
+
+All auth POSTs require CSRF; `GET /logout` returns 405. Login/logout replace the
+current browser session, so forms from before login must obtain a new token.
+Auth responses use `Cache-Control: no-store`. The existing race/booking
+snapshot already checks the same session key through `require_participant()`;
+its source is not merged or rewritten by this work. A later integration can
+consume the shared helper without changing the identity contract.
 
 ## Race Entry module — Jin Shihao（金世皓）— PROPOSED, NOT IMPLEMENTED
 
@@ -81,7 +89,7 @@ Feature modules must not create their own SQLite connection managers, configurat
 
 ## OPEN interface choices
 
-- Exact field validation limits (implementation detail), error wording and any status vocabulary beyond the approved `Confirmed`/`Booked` states.
-- Final route names and whether safe post-login return destinations are needed.
+- Registration limits are approved and implemented; auth messages/UX await review. Business-route validation/error wording remains with its feature review.
+- Auth uses the agreed route names and the existing race-list endpoint; client-supplied post-login return destinations are not supported. Any later addition needs a documented safe-redirect policy.
 - CSRF configuration details beyond the installed defaults.
-- Feature implementations for F01–F05 remain open. SRS v2.0 reconciliation is complete; cancellation/rebooking remain excluded and intentionally not designed here.
+- F01/F02 are implemented locally pending review; F03–F05 remain on their separate branch. SRS reconciliation is complete; cancellation/rebooking remain excluded.

@@ -1,10 +1,10 @@
 # Architecture Overview — APPROVED BASELINE (v1.1)
 
-**Status:** Approved architecture baseline. Shared infrastructure is implemented and tested (DEV-01c); the feature modules for F01–F05 remain to be implemented by Hu Rui and Jin Shihao.
+**Status:** Approved architecture baseline. Shared infrastructure is implemented (DEV-01c); Hu Rui's F01/F02 authentication is now implemented and tested locally (DEV-02/03), pending review/publication. Jin's F03–F05 source remains on its separate branch.
 
 **Scope:** SWE301 SA3 Marathon Race Entry and Kit Collection Booking System.
 
-**Confirmed baseline:** Flask 3.1.2, Jinja/HTML/CSS/JavaScript, SQLite and pytest. The shared infrastructure (application factory, SQLite access, seed CLI, time utilities, error pages and base template) exists; `GET /health` is currently the only public route. Feature routes are not implemented yet.
+**Confirmed baseline:** Flask 3.1.2, Jinja/HTML/CSS/JavaScript, SQLite and pytest. Shared infrastructure and `/register`, `/login`, POST `/logout` and `GET /health` are implemented. The auth blueprint is discovered by the existing factory. Email syntax validation uses email-validator 2.4.0 without DNS or mail delivery.
 
 ## Purpose and limits
 
@@ -74,7 +74,7 @@ sequenceDiagram
 - Category entry capacity, booking capacity and their respective inserts are protected by short SQLite transactions. An unsuccessful request must not leave a partial reservation or consume capacity.
 - All implementation work occurs on short-lived feature branches with tests and PR evidence; this document does not authorise coding directly on `main`.
 
-## Current implementation status (DEV-01c)
+## Current implementation status (local DEV-02/03)
 
 | Area | Status | Evidence |
 | --- | --- | --- |
@@ -85,12 +85,12 @@ sequenceDiagram
 | Domain error types, 404/500 pages | Implemented and tested | `app/errors.py`, `app/templates/404.html`, `app/templates/500.html`, `tests/test_errors.py` |
 | Shared base template and stylesheet | Implemented and tested | `app/templates/base.html`, `app/static/css/style.css`, `tests/test_templates.py` |
 | Shared pytest fixtures | Implemented and tested | `tests/conftest.py`, `tests/test_fixtures.py` |
-| F01 registration, F02 login/logout | **Not implemented** | `app/auth.py` is a placeholder |
+| F01 registration, F02 login/logout | **Implemented + Tested locally; review pending** | `app/auth.py`, auth templates, `tests/test_auth.py` |
 | F03 race entry, F04 own-entry view | **Not implemented** | `app/race.py` is a placeholder |
 | F05 kit collection booking | **Not implemented** | `app/booking.py` is a placeholder |
 | F06 administrator interface | Deferred / excluded from MVP | — |
 
-The database schema and shared helpers do **not** constitute implementation of FR-01 to FR-17; those requirements become implemented only when their routes and tests exist.
+FR-01–FR-05 now have routes and tests. FR-07–FR-16 business routes are not merged here. `scripts/check_auth_integration.py` validates the local auth overlay against the recorded race/booking Git snapshot without merging source branches.
 
 ## Deliberately excluded from the MVP
 
