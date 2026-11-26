@@ -11,6 +11,19 @@
 
   <header class="site-header">
     <p class="site-name">SWE301 Marathon</p>
+    <nav class="account-nav" aria-label="Account">
+      {% if auth_user %}
+        <span>Signed in as {{ auth_user['username'] }}</span>
+        {% if race_listing_available %}<a href="{{ url_for('race.list_races') }}">Races</a>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.register') }}">Create account</a>
+        <a href="{{ url_for('auth.login') }}">Sign in</a>
+      {% endif %}
+    </nav>
   </header>
 
   <main id="main-content" class="site-main">
