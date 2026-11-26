@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Races | SWE301 Marathon{% endblock %}
+{% block content %}
+  <h1>Marathon races</h1>
+  {% for event_id, categories in rows|groupby("event_id") %}
+    <section>
+      <h2>{{ categories[0].event_name }}</h2>
+      <p><time datetime="{{ categories[0].event_date }}">{{ categories[0].event_date }}</time></p>
+      <ul>
+        {% for category in categories if category.category_name %}
+          <li>{{ category.category_name }} · {{ category.remaining_capacity }} places left</li>
+        {% else %}
+          <li>No race categories are configured.</li>
+        {% endfor %}
+      </ul>
+      <a href="{{ url_for('race.entry', event_id=event_id) }}">Race entry</a>
+    </section>
+  {% else %}
+    <p>No races are configured yet.</p>
+  {% endfor %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Your kit collection booking | SWE301 Marathon{% endblock %}
+{% block content %}
+  <h1>Your kit collection booking</h1>
+  <dl>
+    <dt>Event</dt><dd>{{ event.name }}</dd>
+    <dt>Collection slot</dt><dd>{{ booking.local_start }}–{{ booking.local_end }} ({{ event.timezone }})</dd>
+    <dt>Status</dt><dd>{{ booking.status }}</dd>
+  </dl>
+  <p><a href="{{ url_for('race.my_entry', event_id=event.id) }}">View your race entry</a></p>
+  <p><a href="{{ url_for('race.list_races') }}">All races</a></p>
+{% endblock %}

@@ -1,6 +1,6 @@
-# Module Interfaces — IMPLEMENTED SHARED CONTRACT + PROPOSED FEATURE ROUTES
+# Module Interfaces
 
-**Status:** The shared interfaces in the first section are implemented and tested (DEV-01c). The feature routes and helpers below are **proposed** and not implemented; `app/auth.py`, `app/race.py` and `app/booking.py` are still placeholders. Pages are Jinja-rendered; successful form submissions follow POST/Redirect/GET (PRG). No SPA or public JSON API is proposed.
+**Status:** DEV-01c provides the shared infrastructure. DEV-04 and DEV-05 provide the race and booking routes below. Account registration and login are owned by DEV-02 and DEV-03. Pages are Jinja-rendered and successful submissions follow POST/Redirect/GET (PRG).
 
 ## Requirements baseline and shared response policy
 
@@ -49,26 +49,24 @@ Feature modules must not create their own SQLite connection managers, configurat
 | `POST /logout` | CSRF token | PRG to public page | Clears authenticated session; no state-changing GET. |
 | `get_current_user()` (internal) | Server session | Verified user identity or no identity | Shared protected-route check; modules never trust submitted user IDs. |
 
-## Race Entry module — Jin Shihao（金世皓）— PROPOSED, NOT IMPLEMENTED
+## Race Entry module — Jin Shihao（金世皓）
 
-> **Proposed interfaces.** The routes below and `get_confirmed_entry_for_user()` do not exist yet; `app/race.py` is a placeholder.
+The race and booking blueprints read the agreed `session["user_id"]` key and verify that it refers to an existing participant. DEV-03 owns writing and clearing this key and serving `/login`.
 
 | Proposed route / internal interface | Input | Output | Rules and dependencies |
 | --- | --- | --- | --- |
-| `GET /races` | None or approved display filter | Preconfigured available events/categories | Lists server-selected records only; exact display/status rules remain OPEN. |
+| `GET /races` | None | Preconfigured events, categories and remaining places | Login required. |
 | `GET /races/<event_id>/entry` | Event ID | Entry form or user's existing entry page | Login required; load categories belonging to that event only. |
-| `POST /races/<event_id>/entry` | Category ID, CSRF token | PRG to own entry confirmation | Session user only; in a `BEGIN IMMEDIATE` transaction verify ownership/event/category and approved date/status rules, conditionally reserve category capacity where `remaining_capacity > 0`, require exactly one affected row, then insert entry and commit. Any failure rolls back. |
+| `POST /races/<event_id>/entry` | `category_id`, CSRF token | PRG to own entry confirmation | Session user only. In one `BEGIN IMMEDIATE` transaction, check event/category consistency and duplicate entries, conditionally decrement capacity, then insert and commit the confirmed entry. |
 | `GET /my/race-entry/<event_id>` | Event ID | Current user's confirmed entry | Login required; query constrained to session user/event. |
 | `get_confirmed_entry_for_user(user_id, event_id)` (internal) | Verified server user/event | Confirmed entry or typed no-entry result | Booking uses this contract; it does not accept client-claimed entry ownership. |
 
-## Kit Collection Booking module — Jin Shihao（金世皓）— PROPOSED, NOT IMPLEMENTED
-
-> **Proposed interfaces.** The routes below and `reserve_slot_for_entry()` do not exist yet; `app/booking.py` is a placeholder. Mapping booking-specific SQLite errors to user-facing messages is part of Jin's feature work.
+## Kit Collection Booking module — Jin Shihao（金世皓）
 
 | Proposed route / internal interface | Input | Output | Rules and dependencies |
 | --- | --- | --- | --- |
-| `GET /races/<event_id>/collection-slots` | Event ID | Eligible preconfigured future slots | Login required; requires current user's confirmed entry; list only slots for the same event whose UTC instant is future and inside the approved UTC window; display converted to the event IANA timezone. |
-| `POST /races/<event_id>/collection-booking` | Slot ID, CSRF token | PRG to own booking confirmation | Session user only; in a `BEGIN IMMEDIATE` transaction verify entry/slot event consistency, confirmed ownership and approved UTC future/window rule; conditionally reserve slot capacity where `remaining_capacity > 0`, require exactly one affected row, insert booking and commit. Any failure, including SQLite busy/lock, rolls back safely. |
+| `GET /races/<event_id>/collection-slots` | Event ID | Eligible future collection slots or booking status | Login required. Available choices require a confirmed event entry and an open booking window. Slot times are shown in the event timezone. |
+| `POST /races/<event_id>/collection-booking` | `slot_id`, CSRF token | PRG to own booking confirmation | Session user only. In one `BEGIN IMMEDIATE` transaction, check confirmed ownership, event, window, future slot and duplicates, decrement remaining capacity conditionally, then insert and commit the booking. |
 | `GET /my/collection-booking/<event_id>` | Event ID | Current user's booking confirmation | Login required; join through entry owned by session user. |
 | `reserve_slot_for_entry(entry_id, slot_id, user_id)` (internal) | Verified server IDs and transaction context | Booking ID or typed validation/conflict result | Owns entry ownership, event/window/future checks, capacity decrement, uniqueness and rollback. Never callable directly from browser input. |
 
@@ -84,4 +82,4 @@ Feature modules must not create their own SQLite connection managers, configurat
 - Exact field validation limits (implementation detail), error wording and any status vocabulary beyond the approved `Confirmed`/`Booked` states.
 - Final route names and whether safe post-login return destinations are needed.
 - CSRF configuration details beyond the installed defaults.
-- Feature implementations for F01–F05 remain open. SRS v2.0 reconciliation is complete; cancellation/rebooking remain excluded and intentionally not designed here.
+- Account registration and login integration depend on DEV-02 and DEV-03. SRS v2.0 reconciliation is complete.
