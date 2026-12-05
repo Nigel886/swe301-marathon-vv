@@ -1,6 +1,6 @@
-# Developer Handover — Shared Infrastructure Complete (DEV-01c)
+# Developer Handover — Shared Infrastructure + Local DEV-02/03 Authentication
 
-**Status:** Shared infrastructure (DEV-01) is implemented and tested. No participant-facing feature is implemented yet. This document is the contract between Yan Nachuan (shared infrastructure), Hu Rui (F01/F02) and Jin Shihao (F03/F04/F05).
+**Status:** DEV-01 infrastructure is implemented and tested. Hu's F01 registration and F02 login/logout are implemented and tested locally on `feature/dev-02-03-authentication`; reviewer approval/publication are pending. Jin's race/booking source remains separate and is validated through a disposable integration snapshot.
 
 **Authoritative requirements:** `docs/requirements/SWE301_Marathon_SRS_v2.0_Aligned_Baseline.pdf`.
 **Approved configuration:** `docs/requirements/MVP_CONFIGURATION.md` (v1.1).
@@ -39,20 +39,31 @@ These are stable contracts you may rely on today.
 | Session key | `session["user_id"]` | The authenticated user id. Only `app/auth.py` writes it in production code. |
 | Base template | `app/templates/base.html` | Blocks `title`, `content`, `scripts`; flashes rendered centrally. Add pages with `{% extends "base.html" %}`. |
 
-## 3. PROPOSED interfaces — Hu Rui must implement (none exists yet)
+## 3. Authentication interfaces — implemented locally by Hu Rui
 
-`app/auth.py` is a placeholder. These names are agreed; they are **not** working today.
+`app/auth.py` now implements the agreed names below. No database schema or factory-registration changes were needed. `current_user()` is canonical; the former `get_current_user()` wording is superseded.
 
-| Proposed interface | Purpose |
+| Implemented interface | Purpose |
 | --- | --- |
 | `bp` blueprint | Registration, login and logout routes. |
-| `current_user_id() -> int \| None` | Read the authenticated id from `session["user_id"]`. |
-| `current_user() -> sqlite3.Row \| None` | Load the session user through `get_db()`. |
+| `current_user_id() -> int \| None` | Return the verified persisted user's id, or `None`. |
+| `current_user() -> sqlite3.Row \| None` | Request-cached safe user columns through `get_db()`; reject invalid/deleted identities. No password hash is exposed. |
 | `login_required(view)` | Redirect anonymous users to `GET /login`; never trust a submitted user id. |
 | `login_user(user_id)` / `logout_user()` | Establish and clear the session identity. |
 | Password hashing | `werkzeug.security.generate_password_hash` / `check_password_hash`; never store or render plaintext. |
 
 Requirements: FR-01–FR-05, BR-01, BR-08. Validation policy: `MVP_CONFIGURATION.md` account section. Protected views must call `login_required`; Jin's modules may import it only after Hu delivers it.
+
+Registration redirects to `/login` without auto-login. Login redirects to
+`race.list_races` only when that endpoint is registered; otherwise `/login`
+renders the signed-in identity and CSRF-protected logout. No `/account` route
+or arbitrary `next` redirect is introduced. Login and logout clear the old
+session. All feature forms must fetch a current CSRF token after either action.
+
+For local interoperability, run `python scripts/check_auth_integration.py`.
+The runner records Jin's exact cached branch SHA and auth-overlay hashes,
+then runs both suites and real form-driven cross-module tests in `.tmp/`.
+This evidence is not a merge, PR review or approval of either branch.
 
 ## 4. PROPOSED interfaces — Jin Shihao must implement (none exists yet)
 
@@ -116,6 +127,6 @@ If `rowcount` is not 1, raise `CapacityExceeded` and let the transaction roll ba
 - [x] Shared database layer, seed, time utilities, errors, template and fixtures implemented and tested.
 - [x] Session key agreed (`user_id`); test-only login helper documented.
 - [x] Interface ownership and file boundaries recorded.
-- [ ] Hu Rui: authentication blueprint, guards and tests.
+- [x] Hu Rui: local authentication blueprint, guards and tests implemented; publication/review pending.
 - [ ] Jin Shihao: race entry and booking blueprints, capacity transactions and tests.
 - [ ] Yan Nachuan: integration review, traceability evidence and PR approval.
