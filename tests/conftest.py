@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from flask import session as flask_session
+from flask import g, session as flask_session
 from flask_wtf.csrf import generate_csrf
 from werkzeug.security import generate_password_hash
 
@@ -63,6 +63,15 @@ def app(tmp_path):
     )
     with application.app_context():
         init_db()
+
+    @application.teardown_request
+    def clear_request_csrf_cache(_error):
+        # The db fixture deliberately keeps an app context open. Flask-WTF
+        # caches these flags on g; never let one test request authorise the
+        # next request or reuse a token after login/logout clears the session.
+        g.pop("csrf_token", None)
+        g.pop("csrf_valid", None)
+
     return application
 
 
@@ -148,7 +157,12 @@ def csrf_token(app, client):
     """Return a helper that produces a valid CSRF token for the test client."""
 
     def make():
+        with client.session_transaction() as test_session:
+            existing_raw_token = test_session.get("csrf_token")
         with app.test_request_context():
+            g.pop("csrf_token", None)
+            if existing_raw_token is not None:
+                flask_session["csrf_token"] = existing_raw_token
             token = generate_csrf()
             raw_token = flask_session["csrf_token"]
         with client.session_transaction() as test_session:

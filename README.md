@@ -35,7 +35,7 @@ The authoritative requirements baseline is `docs/requirements/SWE301_Marathon_SR
 5. Record actual work and evidence in individual weekly logbooks.
 
 ## Project Status
-DEV-01 — Shared infrastructure complete (application factory, SQLite schema and transactions, seed CLI, time utilities, error handling, base template and test fixtures). Participant features F01–F05 are the next development stage.
+DEV-01 shared infrastructure is complete. DEV-02 registration and DEV-03 login/logout are implemented and tested locally on `feature/dev-02-03-authentication`; feature review and publication are pending. Race-entry and booking code remains on the separate `feature/race-booking` branch and is not merged here.
 
 ## Local setup
 
@@ -49,7 +49,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
 
-`requirements.txt` pins Flask and Flask-WTF (CSRF protection); `requirements-dev.txt` adds pytest.
+`requirements.txt` pins Flask, Flask-WTF (CSRF protection), email-validator (email syntax checks) and tzdata; `requirements-dev.txt` adds pytest. Email checks do not query DNS or send mail, and `.test` addresses are accepted for this educational prototype.
 
 ### 2. Configure the application secret (required)
 
@@ -90,6 +90,20 @@ $env:FLASK_APP = "app:create_app"
 
 The baseline endpoint `GET /health` returns `{"status":"ok"}`.
 
+Open `/register` to create a fictional test account, then `/login` to sign in
+with its email address and password. Registration collects name, username,
+email, password and confirmation. Passwords need at least 8 characters with
+letters and digits; a special character is not mandatory. Username/email
+uniqueness is case-insensitive. Passwords are never trimmed, stored in
+plaintext, or echoed into the form after a failed request.
+
+Registration redirects to `/login` without automatically signing in. Login
+replaces the old session with the verified `user_id`. When the race blueprint
+is present it redirects to the agreed `/races` endpoint; on this auth-only
+branch, `/login` displays the signed-in user and a POST/CSRF-protected sign-out
+button. Signing out clears the current browser session. No account dashboard,
+password-reset flow, Remember Me feature or fixed demo account is added.
+
 ### 5. Run the tests
 
 ```powershell
@@ -97,6 +111,28 @@ The baseline endpoint `GET /health` returns `{"status":"ok"}`.
 ```
 
 Tests use an explicit test secret and one isolated SQLite database per test. `pytest.ini` keeps temporary files in the git-ignored `.pytest_tmp/` folder so the suite does not depend on the system temp directory.
+
+Authentication acceptance coverage is in `tests/test_auth.py`. CSRF remains
+enabled; tests validate token rotation after login and reject missing, invalid
+and pre-login tokens. The shared fixture clears Flask-WTF's request cache
+between requests even when a test keeps its database app context open.
+
+### 6. Verify compatibility with the existing race/booking branch
+
+```powershell
+.\.venv\Scripts\python.exe scripts/check_auth_integration.py
+```
+
+This reads the locally cached `origin/feature/race-booking` Git snapshot,
+extracts it under `.tmp/dev02-03/`, overlays the current authentication module,
+templates and test fixtures, and runs both suites plus real
+registration → login → entry → booking → logout and cross-user tests. It does
+not merge, push, or alter either source branch. The evidence includes the
+business commit SHA, overlay file hashes, console output and JUnit XML; the
+latest snapshot location is recorded in `.tmp/dev02-03/latest-integration.json`.
+
+Only the branch rename was published. Commits, Issue updates, PR creation,
+review and merging for DEV-02/03 remain local or pending as appropriate.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/README.md](docs/README.md) for the collaboration process and project-record templates.
 

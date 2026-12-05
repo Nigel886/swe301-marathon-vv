@@ -2,17 +2,17 @@
 
 import sqlite3
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from .auth import current_user, login_required
 from .db import get_db, immediate_transaction
 from .errors import (
     CapacityExceeded, DomainError, DuplicateRecord, UnknownRecord, retry_on_database_contention,
 )
-from .participant import require_participant, selection_id
+from .forms import selection_id
 from .timeutil import utc_now_iso
 
 bp = Blueprint("race", __name__)
-bp.before_request(require_participant)
 bp.register_error_handler(sqlite3.OperationalError, retry_on_database_contention)
 
 
@@ -65,6 +65,7 @@ def confirm_entry(user_id: int, event_id: int, category_id: int) -> int:
 
 
 @bp.get("/races")
+@login_required
 def list_races():
     rows = get_db().execute(
         """
@@ -78,13 +79,15 @@ def list_races():
 
 
 @bp.route("/races/<int:event_id>/entry", methods=("GET", "POST"))
+@login_required
 def entry(event_id: int):
     event = get_event(event_id)
     if event is None:
         abort(404)
+    user_id = current_user()["id"]
     if request.method == "POST":
         try:
-            confirm_entry(g.participant_id, event_id, selection_id("category_id", "race category"))
+            confirm_entry(user_id, event_id, selection_id("category_id", "race category"))
         except DomainError as error:
             flash(error.message, "error")
             return redirect(url_for(".entry", event_id=event_id), code=303)
@@ -94,16 +97,17 @@ def entry(event_id: int):
     categories = get_db().execute(
         "SELECT * FROM race_categories WHERE event_id = ? ORDER BY id", (event_id,)
     ).fetchall()
-    existing = get_confirmed_entry_for_user(g.participant_id, event_id)
+    existing = get_confirmed_entry_for_user(user_id, event_id)
     return render_template("race/entry.html", event=event, categories=categories, entry=existing)
 
 
 @bp.get("/my/race-entry/<int:event_id>")
+@login_required
 def my_entry(event_id: int):
     event = get_event(event_id)
     if event is None:
         abort(404)
-    confirmed = get_confirmed_entry_for_user(g.participant_id, event_id)
+    confirmed = get_confirmed_entry_for_user(current_user()["id"], event_id)
     if confirmed is None:
         abort(404)
     return render_template("race/confirmation.html", event=event, entry=confirmed)

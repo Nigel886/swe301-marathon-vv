@@ -3,19 +3,19 @@
 import sqlite3
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, url_for
 
 from . import timeutil
+from .auth import current_user, login_required
 from .db import get_db, immediate_transaction
 from .errors import (
     CapacityExceeded, DomainError, DuplicateRecord, UnknownRecord, WindowClosed,
     retry_on_database_contention,
 )
-from .participant import require_participant, selection_id
+from .forms import selection_id
 from .race import get_confirmed_entry_for_user, get_event
 
 bp = Blueprint("booking", __name__)
-bp.before_request(require_participant)
 bp.register_error_handler(sqlite3.OperationalError, retry_on_database_contention)
 
 
@@ -88,12 +88,14 @@ def _local_times(slot: sqlite3.Row, event: sqlite3.Row) -> dict:
 
 
 @bp.get("/races/<int:event_id>/collection-slots")
+@login_required
 def list_slots(event_id: int):
     event = get_event(event_id)
     if event is None:
         abort(404)
-    entry = get_confirmed_entry_for_user(g.participant_id, event_id)
-    booking = _own_booking(g.participant_id, event_id) if entry is not None else None
+    user_id = current_user()["id"]
+    entry = get_confirmed_entry_for_user(user_id, event_id)
+    booking = _own_booking(user_id, event_id) if entry is not None else None
     now = timeutil.utc_now()
     window_open = timeutil.is_booking_window_open(
         event["booking_opens_at"], event["booking_closes_at"], now=now
@@ -115,14 +117,16 @@ def list_slots(event_id: int):
 
 
 @bp.post("/races/<int:event_id>/collection-booking")
+@login_required
 def create_booking(event_id: int):
     if get_event(event_id) is None:
         abort(404)
+    user_id = current_user()["id"]
     try:
-        entry = get_confirmed_entry_for_user(g.participant_id, event_id)
+        entry = get_confirmed_entry_for_user(user_id, event_id)
         if entry is None:
             raise UnknownRecord("A confirmed entry is required for this event.")
-        reserve_slot_for_entry(entry["id"], selection_id("slot_id", "collection slot"), g.participant_id)
+        reserve_slot_for_entry(entry["id"], selection_id("slot_id", "collection slot"), user_id)
     except DomainError as error:
         flash(error.message, "error")
         return redirect(url_for(".list_slots", event_id=event_id), code=303)
@@ -131,11 +135,12 @@ def create_booking(event_id: int):
 
 
 @bp.get("/my/collection-booking/<int:event_id>")
+@login_required
 def my_booking(event_id: int):
     event = get_event(event_id)
     if event is None:
         abort(404)
-    booking = _own_booking(g.participant_id, event_id)
+    booking = _own_booking(current_user()["id"], event_id)
     if booking is None:
         abort(404)
     return render_template("booking/confirmation.html", event=event, booking=_local_times(booking, event))
