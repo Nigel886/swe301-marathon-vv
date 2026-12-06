@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Kit collection slots | SWE301 Marathon{% endblock %}
+{% block content %}
+  <h1>Kit collection slots</h1>
+  <h2>{{ event.name }}</h2>
+  {% if not entry %}
+    <p>A confirmed entry is required for this event.</p>
+    <a href="{{ url_for('race.entry', event_id=event.id) }}">Enter this race</a>
+  {% elif booking %}
+    <p>You already have a collection booking for this event.</p>
+    <a href="{{ url_for('booking.my_booking', event_id=event.id) }}">View your booking</a>
+  {% elif not window_open %}
+    <p>The booking window is not open.</p>
+  {% elif slots|selectattr('remaining_capacity')|list %}
+    <p>All times are shown in {{ event.timezone }}.</p>
+    <form method="post" action="{{ url_for('booking.create_booking', event_id=event.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="slot_id">Collection slot</label>
+      <select id="slot_id" name="slot_id" required>
+        <option value="">Choose a slot</option>
+        {% for slot in slots %}
+          <option value="{{ slot.id }}"{% if not slot.remaining_capacity %} disabled{% endif %}>
+            {{ slot.local_start }}–{{ slot.local_end }} · {{ slot.remaining_capacity }} places left
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit">Book collection slot</button>
+    </form>
+  {% else %}
+    <p>No future collection slots currently have places left.</p>
+  {% endif %}
+  <p><a href="{{ url_for('race.list_races') }}">All races</a></p>
+{% endblock %}

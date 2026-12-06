@@ -1,6 +1,6 @@
-# Module Interfaces — Shared Infrastructure and Local DEV-02/03 Authentication
+# Module Interfaces
 
-**Status:** Shared infrastructure is implemented (DEV-01c). Authentication is implemented and tested locally (DEV-02/03), pending review/publication. Race/booking modules remain placeholders on this branch; compatibility with their separate branch is checked in a disposable integration snapshot. Pages use Jinja and successful form submissions follow POST/Redirect/GET (PRG).
+**Status:** DEV-01 provides shared infrastructure. DEV-02 and DEV-03 provide authentication. DEV-04 and DEV-05 provide the race and booking routes below. Pages use Jinja and successful submissions follow POST/Redirect/GET (PRG).
 
 ## Requirements baseline and shared response policy
 
@@ -13,6 +13,7 @@ The **MVP Development Baseline** is an approved team implementation decision: Em
 | Unauthorised record | Return a non-disclosing 404 page for another participant's record; do not reveal its ownership/existence. | No write. |
 | Invalid/missing input or unknown selectable record | Re-render/redirect with field-safe validation feedback. | No write. |
 | Duplicate/full/window conflict | Re-render/redirect with a clear conflict message. | No write; rollback any started transaction. |
+| SQLite busy or locked on a race or booking route | HTTP 503 with `Retry-After: 1`, a friendly retry message and a link to the race list. | Rolls back any started transaction. The user can return and retry the action. |
 | Unexpected database/server error | Generic error page/message; log only non-secret diagnostic detail under approved practice. | Rollback. |
 
 Every state-changing form has CSRF protection. User identity always comes from the server-side session as `session["user_id"]` (exposed by the proposed `current_user_id()` helper); no form, query string or path value authorises acting for another user. Use parameterized SQL and server-side validation.
@@ -36,7 +37,7 @@ Every state-changing form has CSRF protection. User identity always comes from t
 
 Feature modules must not create their own SQLite connection managers, configuration loaders or CSRF setup.
 
-## Authentication module — Hu Rui（胡瑞）— IMPLEMENTED LOCALLY
+## Authentication module — Hu Rui（胡瑞）
 
 `app/auth.py` exports `bp`, `current_user_id()`, `current_user()`, `login_required(view)`, `login_user(user_id)` and `logout_user()`. The factory discovers `bp` automatically. `current_user()` caches only safe user columns for the current request, verifies the database row exists, and clears invalid session identities. `current_user_id()` returns that verified id or `None`. Only auth writes the production `session["user_id"]`; CSRF tokens/flash messages are separate session metadata. `current_user()` is the canonical helper name; there is no `get_current_user()` alias.
 
@@ -52,31 +53,26 @@ Feature modules must not create their own SQLite connection managers, configurat
 
 All auth POSTs require CSRF; `GET /logout` returns 405. Login/logout replace the
 current browser session, so forms from before login must obtain a new token.
-Auth responses use `Cache-Control: no-store`. The existing race/booking
-snapshot already checks the same session key through `require_participant()`;
-its source is not merged or rewritten by this work. A later integration can
-consume the shared helper without changing the identity contract.
+Auth responses use `Cache-Control: no-store`.
 
-## Race Entry module — Jin Shihao（金世皓）— PROPOSED, NOT IMPLEMENTED
+## Race Entry module — Jin Shihao（金世皓）
 
-> **Proposed interfaces.** The routes below and `get_confirmed_entry_for_user()` do not exist yet; `app/race.py` is a placeholder.
+Race and booking routes use DEV-03's `login_required` and `current_user()`. DEV-03 manages the authenticated session and serves `/login`.
 
-| Proposed route / internal interface | Input | Output | Rules and dependencies |
+| Implemented route / internal interface | Input | Output | Rules and dependencies |
 | --- | --- | --- | --- |
-| `GET /races` | None or approved display filter | Preconfigured available events/categories | Lists server-selected records only; exact display/status rules remain OPEN. |
+| `GET /races` | None | Preconfigured events, categories and remaining places | Login required. |
 | `GET /races/<event_id>/entry` | Event ID | Entry form or user's existing entry page | Login required; load categories belonging to that event only. |
-| `POST /races/<event_id>/entry` | Category ID, CSRF token | PRG to own entry confirmation | Session user only; in a `BEGIN IMMEDIATE` transaction verify ownership/event/category and approved date/status rules, conditionally reserve category capacity where `remaining_capacity > 0`, require exactly one affected row, then insert entry and commit. Any failure rolls back. |
+| `POST /races/<event_id>/entry` | `category_id`, CSRF token | PRG to own entry confirmation | Session user only. In one `BEGIN IMMEDIATE` transaction, check event/category consistency and duplicate entries, conditionally decrement capacity, then insert and commit the confirmed entry. |
 | `GET /my/race-entry/<event_id>` | Event ID | Current user's confirmed entry | Login required; query constrained to session user/event. |
 | `get_confirmed_entry_for_user(user_id, event_id)` (internal) | Verified server user/event | Confirmed entry or typed no-entry result | Booking uses this contract; it does not accept client-claimed entry ownership. |
 
-## Kit Collection Booking module — Jin Shihao（金世皓）— PROPOSED, NOT IMPLEMENTED
+## Kit Collection Booking module — Jin Shihao（金世皓）
 
-> **Proposed interfaces.** The routes below and `reserve_slot_for_entry()` do not exist yet; `app/booking.py` is a placeholder. Mapping booking-specific SQLite errors to user-facing messages is part of Jin's feature work.
-
-| Proposed route / internal interface | Input | Output | Rules and dependencies |
+| Implemented route / internal interface | Input | Output | Rules and dependencies |
 | --- | --- | --- | --- |
-| `GET /races/<event_id>/collection-slots` | Event ID | Eligible preconfigured future slots | Login required; requires current user's confirmed entry; list only slots for the same event whose UTC instant is future and inside the approved UTC window; display converted to the event IANA timezone. |
-| `POST /races/<event_id>/collection-booking` | Slot ID, CSRF token | PRG to own booking confirmation | Session user only; in a `BEGIN IMMEDIATE` transaction verify entry/slot event consistency, confirmed ownership and approved UTC future/window rule; conditionally reserve slot capacity where `remaining_capacity > 0`, require exactly one affected row, insert booking and commit. Any failure, including SQLite busy/lock, rolls back safely. |
+| `GET /races/<event_id>/collection-slots` | Event ID | Eligible future collection slots or booking status | Login required. Available choices require a confirmed event entry and an open booking window. Slot times are shown in the event timezone. |
+| `POST /races/<event_id>/collection-booking` | `slot_id`, CSRF token | PRG to own booking confirmation | Session user only. In one `BEGIN IMMEDIATE` transaction, check confirmed ownership, event, window, future slot and duplicates, decrement remaining capacity conditionally, then insert and commit the booking. |
 | `GET /my/collection-booking/<event_id>` | Event ID | Current user's booking confirmation | Login required; join through entry owned by session user. |
 | `reserve_slot_for_entry(entry_id, slot_id, user_id)` (internal) | Verified server IDs and transaction context | Booking ID or typed validation/conflict result | Owns entry ownership, event/window/future checks, capacity decrement, uniqueness and rollback. Never callable directly from browser input. |
 
@@ -92,4 +88,4 @@ consume the shared helper without changing the identity contract.
 - Registration limits are approved and implemented; auth messages/UX await review. Business-route validation/error wording remains with its feature review.
 - Auth uses the agreed route names and the existing race-list endpoint; client-supplied post-login return destinations are not supported. Any later addition needs a documented safe-redirect policy.
 - CSRF configuration details beyond the installed defaults.
-- F01/F02 are implemented locally pending review; F03–F05 remain on their separate branch. SRS reconciliation is complete; cancellation/rebooking remain excluded.
+- SRS v2.0 reconciliation is complete. Cancellation and rebooking remain deferred.

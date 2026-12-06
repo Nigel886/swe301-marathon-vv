@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Race entry | SWE301 Marathon{% endblock %}
+{% block content %}
+  <h1>Race entry</h1>
+  <h2>{{ event.name }}</h2>
+  {% if entry %}
+    <p>Your {{ entry.category_name }} entry is {{ entry.status }}.</p>
+    <a href="{{ url_for('race.my_entry', event_id=event.id) }}">View your race entry</a>
+  {% elif categories|selectattr('remaining_capacity')|list %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="category_id">Race category</label>
+      <select id="category_id" name="category_id" required>
+        <option value="">Choose a category</option>
+        {% for category in categories %}
+          <option value="{{ category.id }}"{% if not category.remaining_capacity %} disabled{% endif %}>
+            {{ category.name }} · {{ category.remaining_capacity }} places left
+          </option>
+        {% endfor %}
+      </select>
+      <button type="submit">Confirm race entry</button>
+    </form>
+  {% else %}
+    <p>No race categories currently have places left.</p>
+  {% endif %}
+  <p><a href="{{ url_for('race.list_races') }}">All races</a></p>
+{% endblock %}
