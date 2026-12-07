@@ -72,7 +72,7 @@ def login_user(user_id: int) -> None:
 
 def logout_user() -> None:
     """Clear the current client's authenticated session and cached identity."""
-    session.clear()
+    session.pop("user", None)
     g._auth_user = None
 
 
@@ -182,7 +182,7 @@ def login():
     email = request.form.get("email", "").strip()
     errors = {}
     if request.method == "POST":
-        password = request.form.get("password", "")
+        password = request.form.get("password", "").strip()
         try:
             email = _normalise_email(email)
         except EmailNotValidError:
