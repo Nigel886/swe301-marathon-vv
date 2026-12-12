@@ -78,8 +78,7 @@ def reserve_slot_for_entry(entry_id: int, slot_id: int, user_id: int) -> int:
         return booking.lastrowid
 
 
-def _local_times(slot: sqlite3.Row, event: sqlite3.Row) -> dict:
-    timezone = ZoneInfo(event["timezone"])
+def _display_times(slot: sqlite3.Row, timezone: ZoneInfo) -> dict:
     return {
         **dict(slot),
         "local_start": timeutil.format_local(slot["starts_at"], tz=timezone),
@@ -102,11 +101,12 @@ def list_slots(event_id: int):
     )
     slots = []
     if entry is not None and booking is None and window_open:
+        timezone = ZoneInfo(event["timezone"])
         candidates = get_db().execute(
             "SELECT * FROM collection_slots WHERE event_id = ? ORDER BY starts_at", (event_id,)
         )
         slots = [
-            _local_times(slot, event)
+            _display_times(slot, timezone)
             for slot in candidates
             if timeutil.is_slot_in_future(slot["starts_at"], now=now)
         ]
@@ -143,4 +143,6 @@ def my_booking(event_id: int):
     booking = _own_booking(current_user()["id"], event_id)
     if booking is None:
         abort(404)
-    return render_template("booking/confirmation.html", event=event, booking=_local_times(booking, event))
+    return render_template(
+        "booking/confirmation.html", event=event, booking=_display_times(booking, ZoneInfo("UTC")),
+    )
