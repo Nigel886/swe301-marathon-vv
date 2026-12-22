@@ -90,6 +90,20 @@ def test_invalid_registration_creates_no_account_and_never_echoes_password(post_
     assert b'value="Different123"' not in response.data
 
 
+@pytest.mark.parametrize("email", ["michelle54@gmailcom", "run01@gmailcom"])
+def test_registration_rejects_dotless_domain(post_form, db, email):
+    response = post_form("/register", **registration(email=email))
+    assert response.status_code == 200
+    assert b"Enter a valid email address." in response.data
+    assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+
+
+def test_registration_accepts_mixed_case_username_with_underscore(post_form, db):
+    response = post_form("/register", **registration(username="run_7A"))
+    assert response.status_code == 303 and response.location == "/login"
+    assert db.execute("SELECT username FROM users").fetchone()[0] == "run_7A"
+
+
 @pytest.mark.parametrize("missing", ["name", "username", "email", "password", "password_confirmation"])
 def test_omitted_registration_field_is_rejected(post_form, db, missing):
     fields = registration()
