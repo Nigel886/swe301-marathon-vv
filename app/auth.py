@@ -13,7 +13,7 @@ import sqlite3
 
 from email_validator import EmailNotValidError, validate_email
 from flask import (
-    Blueprint, current_app, flash, g, redirect, render_template, request,
+    Blueprint, current_app, flash, g, make_response, redirect, render_template, request,
     session, url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -55,7 +55,10 @@ def login_required(view):
     def wrapped(*args, **kwargs):
         if current_user() is None:
             return redirect(url_for("auth.login"))
-        return view(*args, **kwargs)
+        # Back after logout must recheck the session for participant pages.
+        response = make_response(view(*args, **kwargs))
+        response.cache_control.no_store = True
+        return response
     return wrapped
 
 
@@ -72,7 +75,7 @@ def login_user(user_id: int) -> None:
 
 def logout_user() -> None:
     """Clear the current client's authenticated session and cached identity."""
-    session.pop("user", None)
+    session.clear()
     g._auth_user = None
 
 
