@@ -127,6 +127,27 @@ def test_password_policy_has_no_extra_special_character_or_ascii_rule(post_form,
         assert not check_password_hash(password_hash, password.strip())
 
 
+@pytest.mark.parametrize("spaced", [" Runner123", "Runner123 ", " Runner123 "],
+                         ids=["leading", "trailing", "both"])
+@pytest.mark.parametrize("case", ["exact", "added", "removed"])
+def test_login_preserves_password_spaces(post_form, client, spaced, case):
+    plain = "Runner123"
+    registered = plain if case == "added" else spaced
+    submitted = plain if case == "removed" else spaced
+    fields = registration(password=registered, password_confirmation=registered)
+    assert post_form("/register", **fields).status_code == 303
+
+    response = post_form("/login", email=fields["email"], password=submitted)
+    with client.session_transaction() as state:
+        if case == "exact":
+            assert response.status_code == 303
+            assert "user_id" in state
+        else:
+            assert response.status_code == 200
+            assert b"Invalid email or password." in response.data
+            assert "user_id" not in state
+
+
 @pytest.mark.parametrize("changes,feedback", [
     ({"username": "RUNNER_01", "email": "other@example.test"}, b"username is already registered"),
     ({"username": "other_runner", "email": " RUNNER@EXAMPLE.TEST "}, b"email address is already registered"),

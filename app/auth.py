@@ -185,7 +185,7 @@ def login():
     email = request.form.get("email", "").strip()
     errors = {}
     if request.method == "POST":
-        password = request.form.get("password", "").strip()
+        password = request.form.get("password", "")
         try:
             email = _normalise_email(email)
         except EmailNotValidError:
