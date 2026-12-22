@@ -48,7 +48,7 @@ def confirm_entry(user_id: int, event_id: int, category_id: int) -> int:
         updated = db.execute(
             """
             UPDATE race_categories SET remaining_capacity = remaining_capacity - 1
-            WHERE id = ? AND event_id = ? AND remaining_capacity > 1
+            WHERE id = ? AND event_id = ? AND remaining_capacity > 0
             """,
             (category_id, event_id),
         )

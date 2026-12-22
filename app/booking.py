@@ -144,5 +144,5 @@ def my_booking(event_id: int):
     if booking is None:
         abort(404)
     return render_template(
-        "booking/confirmation.html", event=event, booking=_display_times(booking, ZoneInfo("UTC")),
+        "booking/confirmation.html", event=event, booking=_display_times(booking, ZoneInfo(event["timezone"])),
     )
