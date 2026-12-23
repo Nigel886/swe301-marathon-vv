@@ -175,6 +175,7 @@ def register():
                     raise
                 errors.update(duplicate_errors)
             if not errors:
+                logout_user()
                 flash("Your account has been created. Please sign in.", "success")
                 return redirect(url_for("auth.login"), code=303)
     return render_template("auth/register.html", values=values, errors=errors)

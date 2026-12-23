@@ -38,3 +38,28 @@ def test_logout_then_register_and_switch_accounts_in_one_browser(client, configu
     assert post(client, "/login", "/login", email=email, password="Password123").location == "/races"
     page = client.get("/races")
     assert b"Signed in as second_runner" in page.data and b"first_runner" not in page.data
+
+
+def test_registration_replaces_signed_in_view_only_after_success(client, configured_event):
+    sign_up_and_in(client, "first_runner")
+    form = client.get("/register")
+    assert b'data-submit-once' in form.data
+    assert b'href="/login"' in form.data
+    assert b'autocomplete="current-password"' in client.get("/login").data
+
+    details = dict(name="Next Runner", username="first_runner", email="next@example.test",
+                   password="Password123", password_confirmation="Password123")
+    rejected = post(client, "/register", "/register", **details)
+    assert b"That username is already registered." in rejected.data
+    assert b"Signed in as first_runner" in client.get("/races").data
+
+    details["username"] = "next_runner"
+    created = post(client, "/register", "/register", **details)
+    assert created.status_code == 303 and created.location == "/login"
+    page = client.get(created.location)
+    assert page.data.count(b"Your account has been created.") == 1
+    assert b"first_runner" not in page.data and b"next@example.test" not in page.data
+    assert b'autocomplete="current-password"' in page.data
+    assert client.get("/races").location == "/login"
+    assert post(client, "/login", "/login", email=details["email"], password=details["password"]).location == "/races"
+    assert b"Signed in as next_runner" in client.get("/races").data

@@ -7,7 +7,7 @@
     <p>Your {{ entry.category_name }} entry is {{ entry.status }}.</p>
     <a href="{{ url_for('race.my_entry', event_id=event.id) }}">View your race entry</a>
   {% elif categories|selectattr('remaining_capacity')|list %}
-    <form method="post">
+    <form data-submit-once method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label for="category_id">Race category</label>
       <select id="category_id" name="category_id" required>

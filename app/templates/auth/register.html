@@ -5,7 +5,7 @@
   <h1 id="register-heading">Create an account</h1>
   <p>Register to enter a race and book your kit collection.</p>
   {% if errors %}<p role="alert">Please correct the fields below.</p>{% endif %}
-  <form method="post" action="{{ url_for('auth.register') }}" class="auth-form">
+  <form data-submit-once method="post" action="{{ url_for('auth.register') }}" class="auth-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for field, label, input_type, autocomplete in [
       ('name', 'Name', 'text', 'name'),
