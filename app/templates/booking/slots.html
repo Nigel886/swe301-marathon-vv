@@ -1,33 +1,115 @@
 {% extends "base.html" %}
 {% block title %}Kit collection slots | SWE301 Marathon{% endblock %}
+{% block body_class %}photo-page{% endblock %}
 {% block content %}
-  <h1>Kit collection slots</h1>
-  <h2>{{ event.name }}</h2>
-  {% if not entry %}
-    <p>A confirmed entry is required for this event.</p>
-    <a href="{{ url_for('race.entry', event_id=event.id) }}">Enter this race</a>
-  {% elif booking %}
-    <p>You already have a collection booking for this event.</p>
-    <a href="{{ url_for('booking.my_booking', event_id=event.id) }}">View your booking</a>
-  {% elif not window_open %}
-    <p>The booking window is not open.</p>
-  {% elif slots|selectattr('remaining_capacity')|list %}
-    <p>All times are shown in {{ event.timezone }}.</p>
-    <form method="post" action="{{ url_for('booking.create_booking', event_id=event.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="slot_id">Collection slot</label>
-      <select id="slot_id" name="slot_id" required>
-        <option value="">Choose a slot</option>
-        {% for slot in slots %}
-          <option value="{{ slot.id }}"{% if not slot.remaining_capacity %} disabled{% endif %}>
-            {{ slot.local_start }}–{{ slot.local_end }} · {{ slot.remaining_capacity }} places left
-          </option>
-        {% endfor %}
-      </select>
-      <button type="submit">Book collection slot</button>
-    </form>
-  {% else %}
-    <p>No future collection slots currently have places left.</p>
-  {% endif %}
-  <p><a href="{{ url_for('race.list_races') }}">All races</a></p>
+  {% set available_slots = slots|selectattr('remaining_capacity')|list %}
+  {% set show_form = entry and not booking and window_open and available_slots %}
+
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a class="back-btn" href="{{ url_for('race.list_races') }}">
+      <svg class="back-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7"/>
+      </svg>
+      <span>All races</span>
+    </a>
+  </nav>
+
+  <header class="page-head">
+    <span class="eyebrow">Step 2 of 2 · Kit collection</span>
+    <h1>Kit collection slots</h1>
+    <h2 class="page-head-sub">{{ event.name | replace('Demo ', '') }}</h2>
+    <p class="page-head-meta">
+      <span>Race day <time datetime="{{ event.event_date }}">{{ event.event_date }}</time></span>
+      <span>{{ event.timezone }}</span>
+    </p>
+  </header>
+
+  <div class="layout-2col">
+    <section class="panel{% if not show_form %} panel--confirm{% endif %}" aria-label="Kit collection booking">
+      {% if not entry %}
+        <div class="entry-confirmed">
+          <div class="entry-confirmed-main">
+            <span class="entry-confirmed-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14M13 6l6 6-6 6"/>
+              </svg>
+            </span>
+            <h2 class="entry-confirmed-title">Race entry required</h2>
+            <p class="entry-confirmed-text">A confirmed entry is required for this event.</p>
+          </div>
+          <div class="entry-confirmed-actions">
+            <a class="btn btn-primary" href="{{ url_for('race.entry', event_id=event.id) }}">Enter this race</a>
+          </div>
+        </div>
+      {% elif booking %}
+        <div class="entry-confirmed">
+          <div class="entry-confirmed-main">
+            <span class="entry-confirmed-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </span>
+            <h2 class="entry-confirmed-title">Already booked</h2>
+            <p class="entry-confirmed-text">You already have a collection booking for this event.</p>
+          </div>
+          <div class="entry-confirmed-actions">
+            <a class="btn btn-primary" href="{{ url_for('booking.my_booking', event_id=event.id) }}">View your booking</a>
+          </div>
+        </div>
+      {% elif not window_open %}
+        <div class="entry-confirmed">
+          <div class="entry-confirmed-main">
+            <span class="entry-confirmed-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+              </svg>
+            </span>
+            <h2 class="entry-confirmed-title">Booking closed</h2>
+            <p class="entry-confirmed-text">The booking window is not open.</p>
+          </div>
+        </div>
+      {% elif available_slots %}
+        <h2 class="panel-title">Pick a collection time</h2>
+        <p class="panel-sub">All times are shown in {{ event.timezone }}.</p>
+        <form method="post" action="{{ url_for('booking.create_booking', event_id=event.id) }}" class="stack-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-field">
+            <label for="slot_id">Collection slot</label>
+            <select id="slot_id" name="slot_id" required>
+              <option value="">Choose a slot</option>
+              {% for slot in slots %}
+                <option value="{{ slot.id }}"{% if not slot.remaining_capacity %} disabled{% endif %}>
+                  {{ slot.local_start }}–{{ slot.local_end }} · {{ slot.remaining_capacity }} places left
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Book collection slot</button>
+        </form>
+      {% else %}
+        <div class="entry-confirmed">
+          <div class="entry-confirmed-main">
+            <span class="entry-confirmed-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 8v5M12 16h.01"/>
+              </svg>
+            </span>
+            <h2 class="entry-confirmed-title">No slots available</h2>
+            <p class="entry-confirmed-text">No future collection slots currently have places left.</p>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+
+    <aside class="info-card" aria-labelledby="collection-info-heading">
+      <h2 class="info-title" id="collection-info-heading">Collection details</h2>
+      <dl class="info-list">
+        <div><dt>Event</dt><dd>{{ event.name | replace('Demo ', '') }}</dd></div>
+        <div><dt>Race day</dt><dd><time datetime="{{ event.event_date }}">{{ event.event_date }}</time></dd></div>
+        <div><dt>Timezone</dt><dd>{{ event.timezone }}</dd></div>
+      </dl>
+    </aside>
+  </div>
 {% endblock %}
