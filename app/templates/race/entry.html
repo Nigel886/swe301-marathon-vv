@@ -1,27 +1,94 @@
 {% extends "base.html" %}
 {% block title %}Race entry | SWE301 Marathon{% endblock %}
+{% block body_class %}photo-page{% endblock %}
 {% block content %}
-  <h1>Race entry</h1>
-  <h2>{{ event.name }}</h2>
-  {% if entry %}
-    <p>Your {{ entry.category_name }} entry is {{ entry.status }}.</p>
-    <a href="{{ url_for('race.my_entry', event_id=event.id) }}">View your race entry</a>
-  {% elif categories|selectattr('remaining_capacity')|list %}
-    <form data-submit-once method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="category_id">Race category</label>
-      <select id="category_id" name="category_id" required>
-        <option value="">Choose a category</option>
-        {% for category in categories %}
-          <option value="{{ category.id }}"{% if not category.remaining_capacity %} disabled{% endif %}>
-            {{ category.name }} · {{ category.remaining_capacity }} places left
-          </option>
-        {% endfor %}
-      </select>
-      <button type="submit">Confirm race entry</button>
-    </form>
-  {% else %}
-    <p>No race categories currently have places left.</p>
-  {% endif %}
-  <p><a href="{{ url_for('race.list_races') }}">All races</a></p>
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a class="back-btn" href="{{ url_for('race.list_races') }}">
+      <svg class="back-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7"/>
+      </svg>
+      <span>All races</span>
+    </a>
+  </nav>
+
+  <header class="page-head">
+    <span class="eyebrow">Step 1 of 2 · Race entry</span>
+    <h1>Race entry</h1>
+    <h2 class="page-head-sub">{{ event.name | replace('Demo ', '') }}</h2>
+    <p class="page-head-meta">
+      <span>Race day <time datetime="{{ event.event_date }}">{{ event.event_date }}</time></span>
+      <span>{{ event.timezone }}</span>
+    </p>
+  </header>
+
+  <div class="layout-2col">
+    <section class="panel{% if entry or not (categories|selectattr('remaining_capacity')|list) %} panel--confirm{% endif %}" aria-label="Race entry form">
+      {% if entry %}
+        <div class="entry-confirmed">
+          <div class="entry-confirmed-main">
+            <span class="entry-confirmed-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </span>
+            <h2 class="entry-confirmed-title">Entry confirmed</h2>
+            <p class="entry-confirmed-text">
+              <span>Your</span>
+              <strong class="entry-confirmed-category">{{ entry.category_name }}</strong>
+              <span>entry is</span>
+              <span class="status-pill">{{ entry.status }}</span>
+            </p>
+          </div>
+          <div class="entry-confirmed-actions">
+            <a class="btn btn-primary" href="{{ url_for('race.my_entry', event_id=event.id) }}">View your race entry</a>
+          </div>
+        </div>
+      {% elif categories|selectattr('remaining_capacity')|list %}
+        <h2 class="panel-title">Choose your category</h2>
+        <p class="panel-sub">Select one distance and confirm your place in the race.</p>
+        <form data-submit-once method="post" class="stack-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-field">
+            <label for="category_id">Race category</label>
+            <select id="category_id" name="category_id" required>
+              <option value="">Choose a category</option>
+              {% for category in categories %}
+                <option value="{{ category.id }}"{% if not category.remaining_capacity %} disabled{% endif %}>
+                  {{ category.name }} · {{ category.remaining_capacity }} places left
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Confirm race entry</button>
+        </form>
+      {% else %}
+        <div class="entry-confirmed">
+          <div class="entry-confirmed-main">
+            <span class="entry-confirmed-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 8v5M12 16h.01"/>
+              </svg>
+            </span>
+            <h2 class="entry-confirmed-title">Entries are full</h2>
+            <p class="entry-confirmed-text">No race categories currently have places left.</p>
+          </div>
+        </div>
+      {% endif %}
+    </section>
+
+    <aside class="info-card" aria-labelledby="event-info-heading">
+      <h2 class="info-title" id="event-info-heading">Event details</h2>
+      <dl class="info-list">
+        <div><dt>Event</dt><dd>{{ event.name | replace('Demo ', '') }}</dd></div>
+        <div><dt>Race day</dt><dd><time datetime="{{ event.event_date }}">{{ event.event_date }}</time></dd></div>
+        <div><dt>Timezone</dt><dd>{{ event.timezone }}</dd></div>
+        {% if entry %}
+          <div><dt>Your category</dt><dd>{{ entry.category_name }}</dd></div>
+        {% else %}
+          <div><dt>Categories</dt><dd>{{ categories | map(attribute='name') | join(' · ') }}</dd></div>
+        {% endif %}
+      </dl>
+    </aside>
+  </div>
 {% endblock %}

@@ -1,34 +1,38 @@
 {% extends "base.html" %}
 {% block title %}Create an account · SWE301 Marathon{% endblock %}
 {% block content %}
-<section class="auth-panel" aria-labelledby="register-heading">
-  <h1 id="register-heading">Create an account</h1>
-  <p>Register to enter a race and book your kit collection.</p>
-  {% if errors %}<p role="alert">Please correct the fields below.</p>{% endif %}
-  <form data-submit-once method="post" action="{{ url_for('auth.register') }}" class="auth-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% for field, label, input_type, autocomplete in [
-      ('name', 'Name', 'text', 'name'),
-      ('username', 'Username', 'text', 'username'),
-      ('email', 'Email', 'email', 'email'),
-      ('password', 'Password', 'password', 'new-password'),
-      ('password_confirmation', 'Confirm password', 'password', 'new-password')
-    ] %}
-    <div class="form-field">
-      <label for="{{ field }}">{{ label }}</label>
-      <input id="{{ field }}" name="{{ field }}" type="{{ input_type }}" autocomplete="{{ autocomplete }}" required
-        {% if input_type != 'password' %}value="{{ values.get(field, '') }}"{% endif %}
-        {% if field == 'name' %}maxlength="100"{% endif %}
-        {% if field == 'username' %}minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}"{% endif %}
-        {% if input_type == 'password' %}minlength="8"{% endif %}
-        {% if errors.get(field) %}aria-invalid="true" aria-describedby="{{ field }}-error"{% elif field == 'password' %}aria-describedby="password-help"{% elif field == 'username' %}aria-describedby="username-help"{% endif %}>
-      {% if field == 'username' %}<p id="username-help" class="field-help">3–30 letters, digits or underscores.</p>{% endif %}
-      {% if field == 'password' %}<p id="password-help" class="field-help">At least 8 characters, including letters and digits.</p>{% endif %}
-      {% if errors.get(field) %}<p id="{{ field }}-error" class="field-error">{{ errors[field] }}</p>{% endif %}
-    </div>
-    {% endfor %}
-    <button type="submit">Create account</button>
-  </form>
-  <p>Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>.</p>
-</section>
+<div class="auth-layout">
+  {% include "auth/_visual.html" %}
+
+  <section class="auth-panel" aria-labelledby="register-heading">
+    <h1 id="register-heading">Create an account</h1>
+    <p>Register to enter a race and book your kit collection.</p>
+    {% if errors %}<p role="alert" class="form-alert">Please correct the fields below.</p>{% endif %}
+    <form data-submit-once method="post" action="{{ url_for('auth.register') }}" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for field, label, input_type, autocomplete in [
+        ('name', 'Name', 'text', 'name'),
+        ('username', 'Username', 'text', 'username'),
+        ('email', 'Email', 'email', 'email'),
+        ('password', 'Password', 'password', 'new-password'),
+        ('password_confirmation', 'Confirm password', 'password', 'new-password')
+      ] %}
+      <div class="form-field">
+        <label for="{{ field }}">{{ label }}</label>
+        <input id="{{ field }}" name="{{ field }}" type="{{ input_type }}" autocomplete="{{ autocomplete }}" required
+          {% if input_type != 'password' %}value="{{ values.get(field, '') }}"{% endif %}
+          {% if field == 'name' %}maxlength="100"{% endif %}
+          {% if field == 'username' %}minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}"{% endif %}
+          {% if input_type == 'password' %}minlength="8"{% endif %}
+          {% if errors.get(field) %}aria-invalid="true" aria-describedby="{{ field }}-error"{% elif field == 'password' %}aria-describedby="password-help"{% elif field == 'username' %}aria-describedby="username-help"{% endif %}>
+        {% if field == 'username' %}<p id="username-help" class="field-help">3–30 letters, digits or underscores.</p>{% endif %}
+        {% if field == 'password' %}<p id="password-help" class="field-help">At least 8 characters, including letters and digits.</p>{% endif %}
+        {% if errors.get(field) %}<p id="{{ field }}-error" class="field-error">{{ errors[field] }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary btn-block">Create account</button>
+    </form>
+    <p class="auth-alt">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>.</p>
+  </section>
+</div>
 {% endblock %}

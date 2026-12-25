@@ -3,28 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B1626">
   <title>{% block title %}Marathon Race Entry and Kit Collection{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='img/logo.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=8">
   <script defer src="{{ url_for('static', filename='submit-once.js') }}"></script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
+  <div class="notice-bar">
+    <div class="container notice-in">
+      <span class="notice-dot" aria-hidden="true"></span>
+      <span>XMUM Marathon 2027 · Race day 21 March 2027</span>
+    </div>
+  </div>
+
   <header class="site-header">
-    <p class="site-name">SWE301 Marathon</p>
-    <nav class="account-nav" aria-label="Account">
-      {% if auth_user %}
-        <span>Signed in as {{ auth_user['username'] }}</span>
-        {% if race_listing_available %}<a href="{{ url_for('race.list_races') }}">Races</a>{% endif %}
-        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit">Sign out</button>
-        </form>
-      {% else %}
-        <a href="{{ url_for('auth.register') }}">Create account</a>
-        <a href="{{ url_for('auth.login') }}">Sign in</a>
-      {% endif %}
-    </nav>
+    <div class="container header-in">
+      <a class="brand" href="{% if auth_user and race_listing_available %}{{ url_for('race.list_races') }}{% else %}{{ url_for('auth.login') }}{% endif %}">
+        <img class="brand-mark" src="{{ url_for('static', filename='img/logo.svg') }}" width="40" height="40" alt="">
+        <span class="brand-text">
+          <span class="site-name">SWE301 Marathon</span>
+          <span class="brand-sub">XMUM · 2027</span>
+        </span>
+      </a>
+      <nav class="account-nav" aria-label="Account">
+        {% if auth_user %}
+          <span class="nav-user">Signed in as {{ auth_user['username'] }}</span>
+          {% if race_listing_available %}<a class="btn btn-sm btn-ghost-dark" href="{{ url_for('race.list_races') }}">Races</a>{% endif %}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-ghost-dark">Sign out</button>
+          </form>
+        {% else %}
+          <a class="nav-link" href="{{ url_for('auth.register') }}">Create account</a>
+          <a class="btn btn-sm btn-primary" href="{{ url_for('auth.login') }}">Sign in</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
 
   <main id="main-content" class="site-main">
@@ -42,9 +59,12 @@
   </main>
 
   <footer class="site-footer">
-    <p>Educational prototype for SWE301 Software Verification and Validation.</p>
+    <div class="container footer-in">
+      <p class="footer-meta">XMUM · 2027</p>
+    </div>
   </footer>
 
+  <script src="{{ url_for('static', filename='js/site.js') }}?v=5" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

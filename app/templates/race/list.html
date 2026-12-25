@@ -1,21 +1,72 @@
 {% extends "base.html" %}
 {% block title %}Races | SWE301 Marathon{% endblock %}
+{% block body_class %}photo-page{% endblock %}
 {% block content %}
-  <h1>Marathon races</h1>
-  {% for event_id, categories in rows|groupby("event_id") %}
-    <section>
-      <h2>{{ categories[0].event_name }}</h2>
-      <p><time datetime="{{ categories[0].event_date }}">{{ categories[0].event_date }}</time></p>
-      <ul>
-        {% for category in categories if category.category_name %}
-          <li>{{ category.category_name }} · {{ category.remaining_capacity }} places left</li>
+  {% set first = rows|first %}
+  <section class="page-hero" aria-labelledby="races-heading">
+    <svg class="hero-route" viewBox="0 0 600 600" aria-hidden="true">
+      <path d="M90 500c140-70 60-220 190-250s170 90 240 30 40-140 90-190"
+            fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+      <path d="M90 500c140-70 60-220 190-250s170 90 240 30 40-140 90-190"
+            fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="2 10" stroke-linecap="round" opacity=".5"/>
+      <circle cx="90" cy="500" r="6" fill="#FF5A1F"/>
+      <circle cx="610" cy="90" r="6" fill="#fff"/>
+    </svg>
+    <div class="page-hero-in">
+      <div>
+        <span class="eyebrow">Race calendar · 2027</span>
+        <h1 id="races-heading">Marathon races</h1>
+        {% if first %}
+          <p class="hero-lead">
+            {{ first.event_name | replace('Demo ', '') }} · <time datetime="{{ first.event_date }}">{{ first.event_date }}</time>.
+            Pick a distance, confirm your place, then book a kit collection slot.
+          </p>
         {% else %}
-          <li>No race categories are configured.</li>
-        {% endfor %}
-      </ul>
-      <a href="{{ url_for('race.entry', event_id=event_id) }}">Race entry</a>
-    </section>
+          <p class="hero-lead">Your race calendar will appear here once an event is configured.</p>
+        {% endif %}
+      </div>
+      {% if first %}
+        <div class="countdown-card" data-countdown="{{ first.event_date }}">
+          <span class="countdown-label">Countdown</span>
+          <div class="countdown-value">
+            <strong data-countdown-days>—</strong>
+            <span>days to race day</span>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if rows %}
+    <div class="race-list">
+      {% for event_id, categories in rows|groupby("event_id") %}
+        <section class="race-card" aria-labelledby="event-{{ event_id }}-heading">
+          <header class="race-head">
+            <div>
+              <span class="eyebrow">Event</span>
+              <h2 id="event-{{ event_id }}-heading">{{ categories[0].event_name | replace('Demo ', '') }}</h2>
+            </div>
+            <p class="race-date"><time datetime="{{ categories[0].event_date }}">{{ categories[0].event_date }}</time></p>
+          </header>
+
+          <ul class="category-grid">
+            {% for category in categories if category.category_name %}
+              <li class="category-tile" title="{{ category.category_name }} · {{ category.remaining_capacity }} places left">
+                <span class="category-name">{{ category.category_name }}</span>
+                <span class="category-spots{% if not category.remaining_capacity %} is-full{% endif %}">{{ category.remaining_capacity }} places left</span>
+              </li>
+            {% else %}
+              <li class="category-empty">No race categories are configured.</li>
+            {% endfor %}
+          </ul>
+
+          <div class="race-actions">
+            <a class="btn btn-primary" href="{{ url_for('race.entry', event_id=event_id) }}">Race entry</a>
+          </div>
+        </section>
+      {% endfor %}
+    </div>
   {% else %}
-    <p>No races are configured yet.</p>
-  {% endfor %}
+    <p class="empty-state">No races are configured yet.</p>
+  {% endif %}
 {% endblock %}
