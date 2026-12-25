@@ -1,12 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Your race entry | SWE301 Marathon{% endblock %}
+{% block body_class %}photo-page{% endblock %}
 {% block content %}
-  <h1>Your race entry</h1>
-  <dl>
-    <dt>Event</dt><dd>{{ event.name }}</dd>
-    <dt>Category</dt><dd>{{ entry.category_name }}</dd>
-    <dt>Status</dt><dd>{{ entry.status }}</dd>
-  </dl>
-  <p><a href="{{ url_for('booking.list_slots', event_id=event.id) }}">Kit collection booking</a></p>
-  <p><a href="{{ url_for('race.list_races') }}">All races</a></p>
+  <section class="confirm-card" aria-labelledby="entry-confirm-heading">
+    <span class="confirm-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 6 9 17l-5-5"/>
+      </svg>
+    </span>
+    <span class="eyebrow">Race entry</span>
+    <h1 id="entry-confirm-heading">Your race entry</h1>
+    <dl class="detail-list">
+      <div class="detail-row"><dt>Event</dt><dd>{{ event.name | replace('Demo ', '') }}</dd></div>
+      <div class="detail-row"><dt>Category</dt><dd>{{ entry.category_name }}</dd></div>
+      <div class="detail-row"><dt>Status</dt><dd><span class="status-pill">{{ entry.status }}</span></dd></div>
+    </dl>
+    <div class="actions">
+      <a class="btn btn-primary" href="{{ url_for('booking.list_slots', event_id=event.id) }}">Kit collection booking</a>
+      <a class="btn btn-ghost-dark" href="{{ url_for('race.list_races') }}">All races</a>
+    </div>
+  </section>
 {% endblock %}
